@@ -1,0 +1,15 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Only these sign-in emails can see and change the stock.
+    // Add one line per staff member, in small letters, then press Publish.
+    function staff() {
+      return request.auth != null && request.auth.token.email in [
+        "owner@example.com"
+      ];
+    }
+    match /{collection}/{id} {
+      allow read, write: if staff() && collection in ["items", "buys", "sales"];
+    }
+  }
+}
