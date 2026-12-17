@@ -223,6 +223,7 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 <div class="card" id="sellCard" hidden>
 <div class="lot" id="sellItem"></div>
 <div class="mode"><button type="button" id="mSale" aria-pressed="true">Sale</button><button type="button" class="r" id="mRet" aria-pressed="false">Customer return</button></div>
+<button type="button" class="ghost" id="mBuy" style="width:100%;margin:8px 0">+ Add new stock of this item (supplier, quantity, rate)</button>
 <form id="sellForm" class="grid" style="margin-top:14px">
 <div><label for="sQty" id="sQtyL">Quantity selling (scan once, type the count)</label><input id="sQty" type="number" min="1" step="1" inputmode="numeric" required></div>
 <div><label for="sRate">Rate (₹ per piece)</label><input id="sRate" type="number" min="0" step="0.01" inputmode="decimal" required></div>
@@ -488,6 +489,7 @@ const setMode = m => {
 };
 $("#mSale").addEventListener("click", () => setMode("sale"));
 $("#mRet").addEventListener("click", () => setMode("ret"));
+$("#mBuy").addEventListener("click", () => { if (!current) return; show("buy"); $("#bItem").value = current.name; if (current.rack) $("#bRack").value = current.rack; buyHint(); $("#buyMsg").innerHTML = ""; $("#buyForm").scrollIntoView({block:"start",behavior:"smooth"}); setTimeout(()=>$("#bSup").focus(), 300); });
 const suggestRate = () => {
   if (!current) return;
   const cust = norm($("#sCust").value);
