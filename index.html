@@ -757,6 +757,7 @@ if (!cfg || !cfg.apiKey || /PASTE/.test(cfg.apiKey)) {
 } else {
   firebase.initializeApp(cfg);
   const fs = firebase.firestore();
+  fs.settings({experimentalForceLongPolling: true, experimentalAutoDetectLongPolling: false, merge: true}); /* plain requests: works behind antivirus/firewalls that block live streams */
   fs.enablePersistence({synchronizeTabs: true}).catch(() => {}); /* keeps working when the shop's internet drops */
   const auth = firebase.auth();
   let unsubs = [];
@@ -785,7 +786,7 @@ if (!cfg || !cfg.apiKey || /PASTE/.test(cfg.apiKey)) {
     const conv = snap => snap.docs.map(d => { const v = d.data(); return {...v, id: v.id || d.id}; });
     const done = () => { if (allReady()) { clearTimeout(timer); $("#status").textContent = num(items.length) + " items · " + num(buys.length) + " purchases · " + num(sales.length) + " sales saved"; } };
     const sub = (name, set) => unsubs.push(fs.collection(name).onSnapshot(s => { set(conv(s)); ready[name] = true; done(); renderAll(); },
-      err => { $("#status").textContent = err && err.code === "permission-denied" ? "This account isn't allowed to see the stock. Ask the owner to add your email in the Firestore rules." : "Couldn't load " + name + "."; }));
+      err => { $("#status").textContent = err && err.code === "permission-denied" ? "This account isn't allowed to see the stock. Ask the owner to add your email in the Firestore rules." : "Couldn't load " + name + " (" + ((err && err.code) || "error") + ")."; }));
     sub("items", v => items = v); sub("buys", v => buys = v); sub("sales", v => sales = v);
     fromHash();
   });
