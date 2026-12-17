@@ -124,10 +124,11 @@ body:not(.out) #login{display:none}
 <div id="who"><span id="whoName"></span><button class="ghost" id="outBtn" type="button">Sign out</button></div>
 <form class="card" id="login">
 <h2 class="big" style="font-size:32px">Staff sign in</h2>
-<p class="meta">Use the email and password the shop owner set up for you in Firebase.</p>
+<p class="meta">First time here? Type your email, choose a password and tap <b>Create my login</b>. Only emails the shop owner has allowed can see the stock.</p>
 <div style="margin-top:12px"><label for="lEmail">Email</label><input id="lEmail" type="email" autocomplete="username" required></div>
 <div style="margin-top:12px"><label for="lPass">Password</label><input id="lPass" type="password" autocomplete="current-password" required></div>
 <button type="submit" style="width:100%;margin-top:16px">Sign in</button>
+<button type="button" class="ghost" id="lNew" style="width:100%;margin-top:10px">Create my login</button>
 <div id="lMsg"></div>
 </form>
 <div id="app">
@@ -676,6 +677,15 @@ if (!cfg || !cfg.apiKey || /PASTE/.test(cfg.apiKey)) {
     try { await auth.signInWithEmailAndPassword($("#lEmail").value.trim(), $("#lPass").value); $("#lPass").value = ""; $("#lMsg").innerHTML = ""; }
     catch (err) { msg($("#lMsg"), /network/i.test(err.code||"") ? "No internet. Check the connection and try again." : "Wrong email or password.", false); }
     if (b) b.disabled = false;
+  });
+  $("#lNew").addEventListener("click", async () => {
+    const em = $("#lEmail").value.trim(), pw = $("#lPass").value;
+    if (!em || pw.length < 6) return msg($("#lMsg"), "Type your email and a password of at least 6 characters, then tap Create my login.", false);
+    $("#lNew").disabled = true;
+    try { await auth.createUserWithEmailAndPassword(em, pw); $("#lPass").value = ""; $("#lMsg").innerHTML = ""; }
+    catch (err) { const c = err.code || "";
+      msg($("#lMsg"), c === "auth/email-already-in-use" ? "This email already has a login. Tap Sign in instead." : c === "auth/invalid-email" ? "That email doesn't look right." : c === "auth/weak-password" ? "Choose a longer password (6 or more characters)." : c === "auth/operation-not-allowed" ? "Email sign-in isn't turned on in Firebase yet (Authentication > Sign-in method > Email/Password)." : /network/.test(c) ? "No internet. Check the connection and try again." : "Couldn't create the login: " + (err.message || c), false); }
+    $("#lNew").disabled = false;
   });
   $("#outBtn").addEventListener("click", () => auth.signOut());
   auth.onAuthStateChanged(user => {
