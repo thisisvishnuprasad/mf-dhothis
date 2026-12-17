@@ -1,10 +1,10 @@
-/* Paste your Firebase web app settings here (Firebase console > Project settings > Your apps > Config).
-   These settings are not secret: the Firestore rules decide who can read and change the stock. */
+/* Firebase web app settings for the mf-dhothis project. These are not secret:
+   the Firestore rules decide who can read and change the stock. */
 window.FIREBASE_CONFIG = {
-  apiKey: "PASTE_API_KEY",
-  authDomain: "PASTE_PROJECT_ID.firebaseapp.com",
-  projectId: "PASTE_PROJECT_ID",
-  storageBucket: "PASTE_PROJECT_ID.appspot.com",
-  messagingSenderId: "PASTE_SENDER_ID",
-  appId: "PASTE_APP_ID"
+  apiKey: "AIzaSyC8Yei70b6N-spt49ZFctG0BjQ4PglikxQ",
+  authDomain: "mf-dhothis.firebaseapp.com",
+  projectId: "mf-dhothis",
+  storageBucket: "mf-dhothis.firebasestorage.app",
+  messagingSenderId: "773585197320",
+  appId: "1:773585197320:web:d7cd808785679e64e7f4bd"
 };
