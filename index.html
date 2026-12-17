@@ -105,9 +105,38 @@ section[hidden]{display:none}
 .mode button[aria-pressed=true]{background:var(--teal);color:#fff}
 .mode button.r[aria-pressed=true]{background:var(--claret)}
 .tag.low{background:var(--claret);color:#fff}
-#login{max-width:420px;margin:30px auto}
-body.out .top nav,body.out #app,body.out #who{display:none}
-body:not(.out) #login{display:none}
+#login{max-width:460px;margin:18px auto}
+body.out .top,body.out .hello,body.out .title,body.out #app,body.out #who{display:none}
+body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{display:none}
+#visitWrap{--red:var(--claret);--blue:light-dark(#153f38,#8fd0bd);--green:#153f38;display:grid;place-items:start center;padding-top:20px}
+#visitWrap a{color:inherit}
+#visitWrap .tag{background:none;padding:0;border-radius:0;display:block;margin-left:0}
+#visitWrap .foot button{background:none;color:var(--mute);border:0;padding:6px 0;min-height:36px;font:inherit;font-size:14px;text-decoration:underline;cursor:pointer}
+#visitWrap .vc{width:min(100%,460px);background:var(--card);border:1px solid var(--line);border-radius:24px;overflow:hidden;box-shadow:0 14px 40px rgba(21,63,56,.10)}
+#visitWrap .kara{height:10px;background:linear-gradient(180deg,var(--green) 0 4px,transparent 4px 6px,var(--gold) 6px 8px,transparent 8px)}
+#visitWrap .kara.b{transform:scaleY(-1)}
+#visitWrap .head{text-align:center;padding:24px 22px 18px}
+#visitWrap .logo{display:block;width:190px;height:auto;margin:0 auto 10px}
+#visitWrap .om{margin:0 0 14px;font-size:13px;color:var(--mute)}
+#visitWrap .om b{font-family:"Noto Serif Tamil",serif;font-weight:700;color:var(--red)}
+#visitWrap h1{margin:0;font-family:"Cormorant Garamond",serif;font-weight:600;font-size:clamp(36px,10vw,46px);letter-spacing:.02em;color:var(--ink);line-height:1.05}
+#visitWrap .tag{font-family:"Cormorant Garamond",serif;font-style:italic;font-weight:500;font-size:24px;color:var(--red);margin:4px 0 8px;line-height:1.2}
+#visitWrap .sub{margin:0;font-size:11px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--mute)}
+#visitWrap .item{margin:0 22px 16px;padding:12px 14px;border-radius:16px;background:var(--green);color:#f3efe6;font-size:15px;text-align:center}
+#visitWrap .item b{color:#e3c272}
+#visitWrap .acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:0 18px 20px}
+#visitWrap .acts a{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px 10px;border-radius:16px;border:1px solid var(--line);background:light-dark(#f6f5f1,#0f1a18);text-decoration:none;font-size:13px;font-weight:500;min-height:44px}
+#visitWrap .acts a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#visitWrap .acts svg{width:24px;height:24px;fill:none;stroke:var(--blue);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#visitWrap .acts a.wa svg{stroke:#1f9d55}
+#visitWrap .det{list-style:none;margin:0;padding:4px 22px 18px}
+#visitWrap .det li{display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+#visitWrap .det span{font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--red);padding-top:2px}
+#visitWrap .det a{text-decoration:none}
+#visitWrap .det a:hover{color:var(--blue)}
+#visitWrap .gst{font-weight:700;letter-spacing:.04em;overflow-wrap:anywhere}
+#visitWrap .foot{font-family:"Cormorant Garamond",serif;font-style:italic;font-size:15px!important;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 22px 14px;font-size:12px;color:var(--mute)}
+#visitWrap .foot a{color:var(--mute)}
 #cam{position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px}
 #cam[hidden]{display:none}
 #cam video{width:min(100%,520px);max-height:70vh;border-radius:18px;object-fit:cover}
@@ -122,8 +151,56 @@ body:not(.out) #login{display:none}
 
 <div class="wrap">
 <div id="who"><span id="whoName"></span><button class="ghost" id="outBtn" type="button">Sign out</button></div>
+<div id="visitWrap">
+<main class="vc" id="visit">
+<div class="kara"></div>
+<header class="head">
+<p class="om"><b lang="ta">யாமிருக்க பயமேன்</b> · Yaamirukka Bayamen</p>
+<svg class="logo" viewBox="0 0 600 391" role="img" aria-label="MF Dhothis &amp; Sarees logo"><image href="logo.png" width="600" height="391"/><text x="441" y="266" transform="rotate(-33 441 266)" text-anchor="middle" dominant-baseline="middle" font-family="Cormorant Garamond, serif" font-style="italic" font-weight="700" font-size="44" fill="#d23f2a">Dhothis &amp; Sarees</text></svg>
+<h1>M.F. DHOTHIS</h1>
+<p class="tag">Elegance in Giza</p>
+<p class="sub">Dhothis &amp; Sarees · Coimbatore</p>
+</header>
+
+<style>
+.item{margin:0 22px 16px;padding:12px 14px;border-radius:16px;background:var(--green);color:#f3efe6;font-size:15px;text-align:center}
+.item b{color:#e3c272}
+.acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:0 18px 20px}
+.acts a{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px 10px;border-radius:16px;border:1px solid var(--line);background:light-dark(#f6f5f1,#0f1a18);text-decoration:none;font-size:13px;font-weight:500;min-height:44px}
+.acts a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.acts svg{width:24px;height:24px;fill:none;stroke:var(--blue);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.acts a.wa svg{stroke:#1f9d55}
+</style>
+<p class="item" id="item" hidden></p>
+<nav class="acts" aria-label="Contact">
+<a href="tel:+919447442213"><svg viewBox="0 0 24 24"><path d="M5 3h3l2 5-2.5 1.5a11 11 0 0 0 7 7L16 14l5 2v3a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg>Call</a>
+<a class="wa" id="wa" href="https://wa.me/919447442213"><svg viewBox="0 0 24 24"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-1.8-1.8l.8-1-1-2z"/></svg>WhatsApp</a>
+<a href="mailto:mfdhothis@gmail.com"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>Email</a>
+<a href="https://www.google.com/maps/search/?api=1&amp;query=21-D+Shanmugha+Nagar+4th+Street+Near+Gandhi+Park+Coimbatore+641001"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Directions</a>
+</nav>
+
+<style>
+.det{list-style:none;margin:0;padding:4px 22px 18px}
+.det li{display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.det span{font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--red);padding-top:2px}
+.det a{text-decoration:none}
+.det a:hover{color:var(--blue)}
+.gst{font-weight:700;letter-spacing:.04em;overflow-wrap:anywhere}
+.foot{font-family:"Cormorant Garamond",serif;font-style:italic;font-size:15px!important;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 22px 14px;font-size:12px;color:var(--mute)}
+.foot a{color:var(--mute)}
+</style>
+<ul class="det">
+<li><span>Phone</span><div><a href="tel:+919447442213">94474 42213</a><br><a href="tel:+919047442143">90474 42143</a></div></li>
+<li><span>Email</span><div><a href="mailto:mfdhothis@gmail.com">mfdhothis@gmail.com</a></div></li>
+<li><span>Address</span><div>21-D, Shanmugha Nagar, 4th Street, Near Gandhi Park, Coimbatore – 641 001</div></li>
+<li><span>GSTIN</span><div class="gst">33AFJPJ2770G1ZL</div></li>
+</ul>
+<div class="foot"><span>Thank you for visiting</span><button type="button" id="staffBtn">Staff login</button></div>
+<div class="kara b"></div>
+</main>
+</div>
 <form class="card" id="login">
-<h2 class="big" style="font-size:32px">Staff sign in</h2>
+<h2 class="big" style="font-size:32px">Staff login</h2>
 <p class="meta">First time here? Type your email, choose a password and tap <b>Create my login</b>. Only emails the shop owner has allowed can see the stock.</p>
 <div style="margin-top:12px"><label for="lEmail">Email</label><input id="lEmail" type="email" autocomplete="username" required></div>
 <div style="margin-top:12px"><label for="lPass">Password</label><input id="lPass" type="password" autocomplete="current-password" required></div>
@@ -657,6 +734,17 @@ $("#scanBtn").addEventListener("click", async () => {
 $("#camClose").addEventListener("click", stopCam);
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#cam").hidden) stopCam(); });
 
+/* visiting card for customers who scan a label */
+const showVisit = () => {
+  const m = location.hash.match(/^#item-(\d{1,6})$/i), it = $("#visitWrap #item"), wa = $("#visitWrap #wa");
+  if (m) { const n = m[1].padStart(4,"0"); it.hidden = false; it.textContent = "";
+    it.append("You scanned item ", Object.assign(document.createElement("b"), {textContent: "No. " + n}), ". Ask us about this dhothi.");
+    wa.href = "https://wa.me/919447442213?text=" + encodeURIComponent("Hello M.F. Dhothis, I'd like to know more about item No. " + n + "."); }
+  else { it.hidden = true; wa.href = "https://wa.me/919447442213"; }
+};
+showVisit(); window.addEventListener("hashchange", showVisit);
+$("#staffBtn").addEventListener("click", () => { document.body.classList.add("staff"); $("#login").scrollIntoView({block:"start", behavior:"smooth"}); setTimeout(() => $("#lEmail").focus(), 300); });
+
 /* hash: phone camera scan opens #item-0001 */
 const fromHash = () => { const h = location.hash.slice(1); if (/^item-\d+$/i.test(h)) openFromCode(h); };
 window.addEventListener("hashchange", fromHash);
@@ -690,7 +778,7 @@ if (!cfg || !cfg.apiKey || /PASTE/.test(cfg.apiKey)) {
   $("#outBtn").addEventListener("click", () => auth.signOut());
   auth.onAuthStateChanged(user => {
     unsubs.forEach(u => u()); unsubs = [];
-    if (!user) { document.body.classList.add("out"); db = null; return; }
+    if (!user) { document.body.classList.add("out"); document.body.classList.remove("staff"); db = null; return; }
     document.body.classList.remove("out"); $("#whoName").textContent = "Signed in as " + (user.email || "staff");
     db = fs; ready.items = ready.buys = ready.sales = false; $("#status").textContent = "Loading…";
     const timer = setTimeout(() => { if (!allReady()) $("#status").textContent = "Still loading… check the internet connection."; }, 10000);
