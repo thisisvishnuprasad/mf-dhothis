@@ -352,9 +352,9 @@ $('#mkFile').addEventListener('change',async e=>{
 let SAMPLE=null,phCtl=null;
 function phOpts(sel){return '<option value="">— choose party —</option><option value="__new">+ New party (add to account list)…</option>'+sorted().map(([k,p])=>`<option value="${esc(k)}"${k===sel?' selected':''}>${esc(p.name)}${p.note?' · '+esc(p.note):''}</option>`).join('')}
 function renderPh(){
- $('#phTable tbody').innerHTML=S.ph.map((x,i)=>`<tr data-i="${i}"><td><input type="checkbox" class="on" aria-label="Use row ${i+1}"${x.on?' checked':''}></td><td><b>${esc(x.written||'?')}</b>${x.date?` <span class="muted">${esc(x.date)}</span>`:''}<div>${x.signed?'<span class="tag t-ok">signed</span>':'<span class="tag t-bad">not signed</span>'}${x.gpay?'<span class="tag t-warn">GPay</span>':''}${x.sure==='low'?'<span class="tag t-warn">check this</span>':''}${!x.key?'<span class="tag t-warn">choose party</span>':''}</div></td><td class="n"><input class="amt pa" type="number" min="1" step="0.01" inputmode="decimal" value="${x.amount>0?esc(amtStr(x.amount)):''}" aria-label="Amount row ${i+1}"></td><td><select class="pk" aria-label="Party for row ${i+1}">${phOpts(x.key)}</select></td></tr>`).join('');
+ $('#phTable tbody').innerHTML=S.ph.map((x,i)=>`<tr data-i="${i}"><td><input type="checkbox" class="on" aria-label="Use row ${i+1}"${x.on?' checked':''}></td><td><b>${esc(x.written||'?')}</b>${x.date?` <span class="muted">${esc(x.date)}</span>`:''}<div>${x.signed?'<span class="tag t-ok">signed</span>':'<span class="tag t-bad">not signed</span>'}${x.gpay?'<span class="tag t-warn">GPay</span>':''}${x.sure==='low'?'<span class="tag t-warn">check this</span>':''}${!x.key?'<span class="tag t-warn">choose party</span>':''}${x.guess?'<span class="tag t-warn">suggested account, check it</span>':''}${x.signed&&x.amount>0&&!x.gpay&&!x.on?'<span class="tag t-bad">signed, not added</span>':''}</div></td><td class="n"><input class="amt pa" type="number" min="1" step="0.01" inputmode="decimal" value="${x.amount>0?esc(amtStr(x.amount)):''}" aria-label="Amount row ${i+1}"></td><td><select class="pk" aria-label="Party for row ${i+1}">${phOpts(x.key)}</select></td></tr>`).join('');
 }
-$('#phTable').addEventListener('change',e=>{const tr=e.target.closest('tr');if(!tr)return;const x=S.ph[+tr.dataset.i];
+$('#phTable').addEventListener('change',e=>{const tr=e.target.closest('tr');if(!tr)return;const x=S.ph[+tr.dataset.i];delete $('#phAdd').dataset.sure;if(e.target.classList.contains('pk'))x.guess=false;
  if(e.target.classList.contains('on'))x.on=e.target.checked;
  if(e.target.classList.contains('pk')&&e.target.value==='__new'){e.target.value=x.key||'';S.newFor=+tr.dataset.i;resetAc();$('#acName').value=x.written&&x.written!=='?'?x.written.toUpperCase():'';$('#acNote').value=x.written&&x.written!=='?'?x.written:'';$('#acMsg').textContent='Add the new party\'s bank details. After saving you go back to the photo rows.';setTab('accounts');$('#acName').focus();return}
  if(e.target.classList.contains('pk')){x.key=e.target.value;x.manual=!!x.key;if(x.key&&x.amount>0&&x.signed){x.on=true;tr.querySelector('.on').checked=true}}});
@@ -371,12 +371,16 @@ async function rememberNames(rows){
 }
 $('#phAdd').addEventListener('click',()=>{
  const use=S.ph.filter(x=>x.on),miss=use.filter(x=>!x.key||!(x.amount>0));
+ const left=S.ph.filter(x=>x.signed&&x.amount>0&&!x.gpay&&!x.on);
+ if(left.length&&!$('#phAdd').dataset.sure){$('#phAdd').dataset.sure=1;renderPh();
+  $('#phAddMsg').textContent='Uncle signed '+left.length+' more row'+(left.length>1?'s':'')+' that '+(left.length>1?'are':'is')+' not ticked: '+left.map(x=>(x.written||'?')+' '+inr(x.amount)+(x.guess?' (suggested account: tick it if right)':x.key?'':' (pick the account, or "+ New party" if not in the list)')).join('; ')+'. Fix them, or press Save again to leave them out.';return}
+ delete $('#phAdd').dataset.sure;
  if(!use.length){$('#phAddMsg').textContent='Tick at least one row.';return}
  if(miss.length){$('#phAddMsg').textContent='Choose the party and amount for: '+miss.map(x=>x.written||'?').join(', ');return}
  for(const x of use)S.lines.push({...lineOf(S.parties.get(x.key)),amount:x.amount});
  const learn=use.filter(x=>x.manual&&x.written&&x.written!=='?');
  S.ph=[];$('#phPanel').classList.add('hidden');renderMake();
- $('#mkMsg').textContent=`Put ${use.length} payments in the list. Check them, then download.`;rememberNames(learn);$('#mkTable').scrollIntoView?.({block:'start'});
+ $('#mkMsg').textContent=`Put ${use.length} payments in the list.`+(left.length?` Left out (signed): ${left.map(x=>(x.written||'?')+' '+inr(x.amount)).join(', ')}.`:'')+' Check them, then download.';rememberNames(learn);$('#mkTable').scrollIntoView?.({block:'start'});
 });
 $('#mkPhoto').addEventListener('change',async e=>{
  const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -404,6 +408,9 @@ ${table}`;
   const rows=Array.isArray(res?.rows)?res.rows:[];
   S.ph=rows.map(x=>{const n=Number(x?.n),k=Number.isInteger(n)&&n>=1&&n<=list.length?list[n-1][0]:'';const amount=Number(String(x?.amount??'').replace(/[^0-9.]/g,''))||0;const signed=!!x?.signed,gpay=!!x?.gpay;
    return {written:clean(x?.written).slice(0,80),amount,key:k,signed,gpay,sure:x?.sure==='low'?'low':'high',on:!!k&&amount>0&&signed&&!gpay}});
+  for(const x of S.ph){if(x.key||!x.signed||x.gpay||!(x.amount>0))continue;
+   const q=clean(String(x.written).replace(/\(.*?\)/g,' ').replace(/\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}/g,' ').replace(/\b(tex|textiles?|traders?|co|and|&)\b/gi,' '));
+   const hit=q.length>=3?search(q):[];if(hit.length){x.key=[...S.parties.entries()].find(([k,p])=>p===hit[0])?.[0]||'';x.guess=!!x.key}}
   renderPh();
   const sig=S.ph.filter(x=>x.signed&&x.amount>0).length,on=S.ph.filter(x=>x.on).length;
   $('#phMsg').textContent=S.ph.length?`Page ${clean(res?.pageDate)||''}: ${S.ph.length} rows with amounts, ${sig} signed. Ticked ${on} (signed and matched). Check each name and amount against the register. Rows marked "choose party" need you to pick the account.`+(clean(res?.note)?' Note: '+clean(res.note).slice(0,200):''):'No rows with amounts found. Take the photo straight on, with names and amounts on the same page.';
