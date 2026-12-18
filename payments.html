@@ -350,9 +350,14 @@ $('#mkFile').addEventListener('change',async e=>{
 
 // ---------- photo of the register ----------
 let SAMPLE=null,phCtl=null;
-function phOpts(sel){return '<option value="">— choose party —</option><option value="__new">+ New party (add to account list)…</option>'+sorted().map(([k,p])=>`<option value="${esc(k)}"${k===sel?' selected':''}>${esc(p.name)}${p.note?' · '+esc(p.note):''}</option>`).join('')}
+const phQ=w=>clean(String(w||'').replace(/\(.*?\)/g,' ').replace(/\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}/g,' ').replace(/\b(tex|textiles?|traders?|co|and|gpay|ad)\b/gi,' '));
+function phSimilar(w){const q=phQ(w),seen=new Set(),out=[];const add=p=>{const k=[...S.parties.entries()].find(([,v])=>v===p)?.[0];if(k&&!seen.has(k)){seen.add(k);out.push([k,p])}};
+ if(q.length>=3)search(q).forEach(add);for(const part of q.split(' ').filter(t=>t.length>=3))search(part).forEach(add);
+ if(q.length>=4)search(q.slice(0,4)).forEach(add);return out.slice(0,8)}
+function phOpts(sel,written){const sim=phSimilar(written),opt=([k,p])=>`<option value="${esc(k)}"${k===sel?' selected':''}>${esc(p.name)}${p.note?' · '+esc(p.note):''}</option>`;
+ return '<option value="">— choose party —</option><option value="__new">+ New party (add to account list)…</option>'+(sim.length?'<optgroup label="Similar names">'+sim.map(opt).join('')+'</optgroup><optgroup label="All accounts">':'<optgroup label="All accounts">')+sorted().map(([k,p])=>`<option value="${esc(k)}"${k===sel&&!sim.some(s=>s[0]===k)?' selected':''}>${esc(p.name)}${p.note?' · '+esc(p.note):''}</option>`).join('')+'</optgroup>'}
 function renderPh(){
- $('#phTable tbody').innerHTML=S.ph.map((x,i)=>`<tr data-i="${i}"><td><input type="checkbox" class="on" aria-label="Use row ${i+1}"${x.on?' checked':''}></td><td><b>${esc(x.written||'?')}</b>${x.date?` <span class="muted">${esc(x.date)}</span>`:''}<div>${x.signed?'<span class="tag t-ok">signed</span>':'<span class="tag t-bad">not signed</span>'}${x.gpay?'<span class="tag t-warn">GPay</span>':''}${x.sure==='low'?'<span class="tag t-warn">check this</span>':''}${!x.key?'<span class="tag t-warn">choose party</span>':''}${x.guess?'<span class="tag t-warn">suggested account, check it</span>':''}${x.signed&&x.amount>0&&!x.gpay&&!x.on?'<span class="tag t-bad">signed, not added</span>':''}</div></td><td class="n"><input class="amt pa" type="number" min="1" step="0.01" inputmode="decimal" value="${x.amount>0?esc(amtStr(x.amount)):''}" aria-label="Amount row ${i+1}"></td><td><select class="pk" aria-label="Party for row ${i+1}">${phOpts(x.key)}</select></td></tr>`).join('');
+ $('#phTable tbody').innerHTML=S.ph.map((x,i)=>`<tr data-i="${i}"><td><input type="checkbox" class="on" aria-label="Use row ${i+1}"${x.on?' checked':''}></td><td><b>${esc(x.written||'?')}</b>${x.date?` <span class="muted">${esc(x.date)}</span>`:''}<div>${x.signed?'<span class="tag t-ok">signed</span>':'<span class="tag t-bad">not signed</span>'}${x.gpay?'<span class="tag t-warn">GPay</span>':''}${x.sure==='low'?'<span class="tag t-warn">check this</span>':''}${!x.key?'<span class="tag t-warn">choose party</span>':''}${x.guess?'<span class="tag t-warn">suggested account, check it</span>':''}${x.signed&&x.amount>0&&!x.gpay&&!x.on?'<span class="tag t-bad">signed, not added</span>':''}</div></td><td class="n"><input class="amt pa" type="number" min="1" step="0.01" inputmode="decimal" value="${x.amount>0?esc(amtStr(x.amount)):''}" aria-label="Amount row ${i+1}"></td><td><select class="pk" aria-label="Party for row ${i+1}">${phOpts(x.key,x.written)}</select></td></tr>`).join('');
 }
 $('#phTable').addEventListener('change',e=>{const tr=e.target.closest('tr');if(!tr)return;const x=S.ph[+tr.dataset.i];delete $('#phAdd').dataset.sure;if(e.target.classList.contains('pk'))x.guess=false;
  if(e.target.classList.contains('on'))x.on=e.target.checked;
@@ -409,8 +414,9 @@ ${table}`;
   S.ph=rows.map(x=>{const n=Number(x?.n),k=Number.isInteger(n)&&n>=1&&n<=list.length?list[n-1][0]:'';const amount=Number(String(x?.amount??'').replace(/[^0-9.]/g,''))||0;const signed=!!x?.signed,gpay=!!x?.gpay;
    return {written:clean(x?.written).slice(0,80),amount,key:k,signed,gpay,sure:x?.sure==='low'?'low':'high',on:!!k&&amount>0&&signed&&!gpay}});
   for(const x of S.ph){if(x.key||!x.signed||x.gpay||!(x.amount>0))continue;
-   const q=clean(String(x.written).replace(/\(.*?\)/g,' ').replace(/\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}/g,' ').replace(/\b(tex|textiles?|traders?|co|and|&)\b/gi,' '));
-   const hit=q.length>=3?search(q):[];if(hit.length){x.key=[...S.parties.entries()].find(([k,p])=>p===hit[0])?.[0]||'';x.guess=!!x.key}}
+   const hit=phSimilar(x.written),w1=(phQ(x.written).toLowerCase().split(' ').find(t=>t.length>=4)||'');
+   const strong=hit.find(([,p])=>w1&&(p.name+' '+(p.note||'')).toLowerCase().split(/[^a-z0-9]+/).some(t=>t.startsWith(w1)));
+   if(strong){x.key=strong[0];x.guess=true}}
   renderPh();
   const sig=S.ph.filter(x=>x.signed&&x.amount>0).length,on=S.ph.filter(x=>x.on).length;
   $('#phMsg').textContent=S.ph.length?`Page ${clean(res?.pageDate)||''}: ${S.ph.length} rows with amounts, ${sig} signed. Ticked ${on} (signed and matched). Check each name and amount against the register. Rows marked "choose party" need you to pick the account.`+(clean(res?.note)?' Note: '+clean(res.note).slice(0,200):''):'No rows with amounts found. Take the photo straight on, with names and amounts on the same page.';
