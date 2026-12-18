@@ -408,7 +408,7 @@ ${table}`;
   const sig=S.ph.filter(x=>x.signed&&x.amount>0).length,on=S.ph.filter(x=>x.on).length;
   $('#phMsg').textContent=S.ph.length?`Page ${clean(res?.pageDate)||''}: ${S.ph.length} rows with amounts, ${sig} signed. Ticked ${on} (signed and matched). Check each name and amount against the register. Rows marked "choose party" need you to pick the account.`+(clean(res?.note)?' Note: '+clean(res.note).slice(0,200):''):'No rows with amounts found. Take the photo straight on, with names and amounts on the same page.';
  }catch(err){
-  $('#phMsg').textContent=err.code==='cancelled'?'Cancelled.':err.code==='no_key'?'Photo reading is off: add your Gemini API key in Settings, or type the parties below.':err.code==='bad_key'?'The Gemini API key was refused. Check it in Settings.':err.code==='offline'?'Could not reach Gemini. Check the internet connection.':err.code==='rate_limited'?'Too many requests right now. Try again in a little while.':err.code==='image_rejected'?'That photo could not be read. Try a JPEG or PNG photo.':err.code==='invalid_json'?'Could not understand the reply. Try again with a clearer photo.':'Could not read the photo ('+(err.code||'error')+'). Try again.';
+  $('#phMsg').textContent=err.code==='cancelled'?'Cancelled.':err.code==='no_key'?'Photo reading is off: add your Gemini API key in Settings, or type the parties below.':err.code==='bad_key'?'The Gemini API key was refused. Check it in Settings.':err.code==='offline'?'Could not reach Gemini. Check the internet connection.':err.code==='rate_limited'?'Too many requests right now. Try again in a little while.':err.code==='image_rejected'?'That photo could not be read. Try a JPEG or PNG photo.':err.code==='invalid_json'?'Could not understand the reply. Try again with a clearer photo.':'Could not read the photo ('+(err.code||'error')+(err.message&&err.code==='upstream_error'?': '+err.message:'')+'). Try again.';
  }
 });
 
@@ -675,9 +675,11 @@ const cancelled=()=>{const x=new Error('cancelled');x.code='cancelled';return x}
 SAMPLE={json:async(prompt,{images,signal}={})=>{
  const key=getKey();if(!key){const x=new Error('no key');x.code='no_key';throw x}
  const image=await toB64(images[0]);if(signal?.aborted)throw cancelled();
- let r;try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(GEMMODEL)+':generateContent',{method:'POST',signal,headers:{'x-goog-api-key':key,'content-type':'application/json'},
+ const tryModels=[...new Set([GEMMODEL,'gemini-3.5-flash','gemini-3.5-flash-lite','gemini-flash-latest'])];let r;
+ for(const mdl of tryModels){try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(mdl)+':generateContent',{method:'POST',signal,headers:{'x-goog-api-key':key,'content-type':'application/json'},
   body:JSON.stringify({contents:[{role:'user',parts:[{inline_data:{mime_type:'image/jpeg',data:image}},{text:prompt+'\n\nReply with only the JSON, no other text.'}]}],generationConfig:{responseMimeType:'application/json'}})})}
  catch(e){if(signal?.aborted)throw cancelled();const x=new Error('No internet?');x.code='offline';throw x}
+  if(r.status!==404)break}
  const j=await r.json().catch(()=>({}));
  if(!r.ok){const msg=j?.error?.message||r.statusText;const x=new Error(msg);x.code=(r.status===400&&/api key/i.test(msg))||r.status===401||r.status===403?'bad_key':r.status===429?'rate_limited':'upstream_error';throw x}
  const text=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');const m=text.match(/\{[\s\S]*\}/);
