@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MF DHOTHIS payments</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600;700&family=Noto+Serif+Tamil:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f3ee,#0f1a18);--panel:light-dark(#fffdf8,#17241f);--ink:light-dark(#173a33,#ece7dc);--mute:light-dark(#6b706b,#a3ada6);--teal:light-dark(#153f38,#4fa58f);--brick:light-dark(#a8432a,#e8876c);--line:light-dark(#e6e1d6,#2b3a35);--ok:light-dark(#153f38,#4fa58f);--warn:light-dark(#8a6a1c,#d9b45a);--soft:light-dark(#efece4,#1d2c27);--gold:#c9a44a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Inter",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0;font-weight:600}
+.big,.sec{font-family:"Cormorant Garamond",serif;font-weight:500!important}
+button,input,select,textarea{font:inherit;color:inherit;font-size:16px}
+button{min-height:46px;padding:10px 18px;border-radius:14px;border:1.5px solid var(--teal);background:transparent;color:var(--teal);cursor:pointer;font-weight:600}
+button.main{background:var(--teal);border-color:var(--teal);color:#fff}
+button.red{border-color:var(--brick);color:var(--brick)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--teal);outline-offset:1px}
+input,select{min-height:46px;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);width:100%}
+label{font-size:14px;font-weight:600;color:var(--mute);display:block;margin-bottom:4px}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th{font-size:12px;color:var(--mute);text-align:left;font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:99px;margin:2px 4px 0 0;background:var(--line);color:var(--ink)}
+.t-bad{background:var(--brick);color:#fff}.t-warn{background:color-mix(in srgb,var(--gold) 35%,transparent);color:var(--ink)}.t-ok{background:color-mix(in srgb,var(--teal) 18%,transparent);color:var(--ink)}
+.muted{color:var(--mute);font-size:14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.hidden{display:none!important}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:center}
+.bhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:flex-start}
+.big{font-size:clamp(28px,7vw,44px);line-height:1.05;font-variant-numeric:tabular-nums}
+.sec{font-size:clamp(26px,5vw,34px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;white-space:normal;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:10px;padding-bottom:10px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px}
+.brand .logo{width:40px;height:40px;border-radius:50%;background:var(--teal);display:grid;place-items:center;flex:none}
+.brand b{display:block;font-family:"Cormorant Garamond",serif;font-weight:600;font-size:24px;line-height:1}
+.brand small{display:block;font-size:10px;letter-spacing:.18em;color:var(--brick);text-transform:uppercase;margin-top:3px}
+nav{display:flex;gap:2px;flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}
+nav button{flex:none;background:transparent;color:var(--ink);border:0;border-radius:999px;font-weight:500;padding:8px 13px;min-height:40px;font-size:15px}
+nav button[aria-selected=true]{background:var(--teal);color:#fff}
+.hello{font-size:14px;color:var(--mute);margin:22px 0 2px}
+.title{font-family:"Cormorant Garamond",serif;font-weight:500;font-size:clamp(32px,6vw,46px);line-height:1.05;margin:0 0 8px}
+#status{padding:4px 0 8px;font-size:14px}
+[hidden]{display:none!important}
+</style>
+<div class="top"><div class="wrap">
+<div class="brand"><span class="logo"><svg width="20" height="30" viewBox="0 0 20 30" aria-hidden="true"><path d="M10 1C16 8 16 13 10 17C4 13 4 8 10 1Z" fill="#d9b45a"/><path d="M10 6C13 9 13 12 10 14C7 12 7 9 10 6Z" fill="#a8432a"/><path d="M6 17Q10 20 14 17" stroke="#d9b45a" stroke-width="1.6" fill="none"/><rect x="9" y="18" width="2" height="12" fill="#d9b45a"/></svg></span><span><b>MF Dhothis</b><small>Bank payments</small></span></div>
+<nav role="tablist" id="mainNav" hidden>
+<button role="tab" data-t="make" aria-selected="true">Pay</button>
+<button role="tab" data-t="history" aria-selected="false">History</button>
+<button role="tab" data-t="accounts" aria-selected="false">Accounts</button>
+<button role="tab" data-t="settings" aria-selected="false">Settings</button>
+</nav>
+<button id="signOut" hidden style="min-height:36px;padding:4px 12px;font-size:14px">Sign out</button>
+</div></div>
+<div class="wrap">
+<p class="hello"><span lang="ta" style="font-family:'Noto Serif Tamil',serif;font-weight:700;color:var(--brick)">யாமிருக்க பயமேன்</span> · Yaamirukka Bayamen</p>
+<h2 class="title">A calm, clear list of every payment.</h2>
+</div>
+<div class="wrap"><div id="status" class="muted" role="status"></div></div>
+<div class="wrap" id="loginBox" hidden>
+ <div class="panel" style="max-width:440px;margin:8px 0 48px">
+  <h2 class="big">Sign in</h2>
+  <p class="muted">Use the shop's payment login. You only need to do this once on each phone or computer.</p>
+  <form id="lForm">
+   <div><label for="lEmail">Email</label><input id="lEmail" type="email" autocomplete="username" required></div>
+   <div style="margin-top:10px"><label for="lPass">Password</label><input id="lPass" type="password" autocomplete="current-password" required></div>
+   <div class="acts" style="margin-top:12px"><button class="main" type="submit">Sign in</button></div>
+  </form>
+  <div id="lMsg" class="muted" style="margin-top:8px"></div>
+ </div>
+</div>
+<div id="app" hidden>
+
+<style>
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:150px;padding:16px;border-radius:22px;background:var(--teal);color:#fff;text-align:center;cursor:pointer;margin:0}
+.drop b{font-size:22px;font-weight:800}
+.drop span{color:#fff!important;opacity:.9;font-weight:400}
+.drop input{display:none}
+.drop.alt{background:var(--panel);color:var(--teal);border:1.5px solid var(--teal)}
+.drop.alt span{color:var(--mute)!important}
+.add{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr) auto;gap:8px;align-items:end;position:relative}
+@media(max-width:600px){.add{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.add .pick{grid-column:1/-1}}
+#sugg{position:absolute;z-index:5;left:0;right:0;top:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;margin:4px 0 0;padding:4px;list-style:none;max-height:320px;overflow:auto;box-shadow:0 8px 24px #0003}
+#sugg li{padding:10px;border-radius:6px;cursor:pointer}
+#sugg li[aria-selected=true],#sugg li:hover{background:var(--soft)}
+#sugg mark{background:none;color:var(--teal);font-weight:700}
+.totalbar{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;margin-top:20px;padding-top:16px;border-top:2px solid var(--ink)}
+td input.amt{width:130px;text-align:right;min-height:40px}
+.x{min-height:36px;padding:4px 10px;font-size:14px}
+#phTable select{min-width:220px}
+#phTable input[type=checkbox]{width:24px;height:24px;min-height:0}
+</style>
+<main class="wrap" style="padding-bottom:48px">
+<section id="make">
+ <div id="bkBanner" class="panel hidden" style="margin-bottom:16px;border:2px solid var(--warn)"><b>No backup in the last 7 days.</b> Everything is saved online in Firebase, but a weekly copy on a pen drive is still wise. <div class="acts" style="margin-top:8px"><button class="main" id="bkBannerBtn">Download backup now</button></div></div>
+ <div class="acBanner panel hidden" style="margin-bottom:16px;border:2px solid var(--warn)"><b class="acbTxt"></b><div class="acts" style="margin-top:8px"><button class="main acbDl">Download updated ACCOUNT_DETAILS_ICICI_BANK.xlsx</button></div></div>
+ <div class="steps">
+  <label class="drop" id="phBox" for="mkPhoto"><b>Photo of payment register</b><span class="muted">Opens your camera. Take a clear photo of the page. Only rows uncle has signed are taken.</span><input type="file" id="mkPhoto" accept="image/jpeg,image/png,image/webp" capture="environment"></label>
+  <label class="drop alt" for="mkFile"><b>Old ICICI file (optional)</b><span class="muted" id="tplInfo">Give an old upload file: its rows are erased and the new payments are filled into its layout.</span><input type="file" id="mkFile" accept=".xls,.xlsx,.csv"></label>
+ </div>
+
+ <div id="phPanel" class="panel hidden" style="margin-top:16px;border:2px solid var(--teal)">
+  <div class="bhead"><h2 class="sec">Check what was read</h2><button id="phStop" class="red">Cancel</button></div>
+  <p class="muted" id="phMsg"></p>
+  <div class="scroll"><table class="stack" id="phTable"><thead><tr><th>Use</th><th>Written in register</th><th class="n">Amount ₹</th><th>Pay to (account list)</th></tr></thead><tbody></tbody></table></div>
+  <div class="acts"><button id="phAdd" class="main" style="width:100%">Save to payment list</button><span class="muted" id="phAddMsg"></span></div>
+ </div>
+
+ <div class="panel" style="margin-top:16px">
+  <div class="bhead"><div><h2 class="sec" id="mkTitle">Payment list</h2><div class="muted">You can also add a party by hand.</div></div></div>
+  <div class="add" style="margin-top:12px">
+   <div class="pick"><label for="pkName">Or type party name or nickname</label><input id="pkName" autocomplete="off" placeholder="e.g. Hustham or Devas" role="combobox" aria-expanded="false" aria-controls="sugg"></div>
+   <div><label for="pkAmt">Amount ₹</label><input id="pkAmt" type="number" min="1" step="0.01" inputmode="decimal"></div>
+   <button id="pkAdd" class="main">Add</button>
+   <ul id="sugg" class="hidden" role="listbox"></ul>
+  </div>
+  <div class="muted" id="pkInfo" style="margin-top:6px"></div>
+  <div class="scroll" style="margin-top:16px"><table class="stack" id="mkTable"><thead><tr><th>#</th><th>Party</th><th>Bank · IFSC</th><th>Account no.</th><th class="n">Amount ₹</th><th>Checks</th><th></th></tr></thead><tbody></tbody></table></div>
+  <p class="muted" id="mkEmpty">No payments in the list yet.</p>
+  <div class="totalbar">
+   <div><div class="muted" id="mkCount">0 payments</div><div class="big" id="mkTotal">₹0</div></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="mkClear" class="red">Clear list</button></div>
+  </div>
+  <h2 class="sec" style="margin-top:20px">Download</h2>
+  <div class="acts" style="margin-top:8px">
+   <button id="dlIcici" class="main">Download ICICI file (.xls)</button>
+   <button id="dlXls">Same as .xlsx</button>
+   <button id="dlPdf" class="main">Download A4 sheet (PDF)</button>
+  </div>
+  <div id="mkMsg" class="muted" style="margin-top:8px"></div>
+ </div>
+</section>
+
+<section id="history" class="hidden">
+ <div class="bhead" style="margin-top:8px"><h2 class="big">Past lists</h2><button id="regBtn">Payment register (.xlsx)</button></div>
+ <div class="panel" id="tlPanel" style="margin:12px 0 4px">
+  <h2 class="sec">Tally entries (weekly)</h2>
+  <p class="muted">Makes one Payment voucher per paid payment: party ledger debit, ICICI bank ledger credit, dated the day it was marked paid. Only lists marked <b>Paid</b> and not yet sent to Tally are taken.</p>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px">
+   <div><label for="tlFrom">From (paid date)</label><input type="date" id="tlFrom"></div>
+   <div><label for="tlTo">To</label><input type="date" id="tlTo"></div>
+  </div>
+  <div id="tlSum" style="margin-top:12px"></div>
+  <div class="scroll"><table class="stack" id="tlTable"><thead><tr><th>Date</th><th>Party ledger (Tally)</th><th class="n">Amount ₹</th><th>Narration</th></tr></thead><tbody></tbody></table></div>
+  <div class="acts"><button id="tlXml" class="main">Download Tally import file (.xml)</button><button id="tlXl">Tally entries (Excel)</button><button id="tlDone">Mark these as entered in Tally</button></div>
+  <div class="muted" id="tlMsg"></div>
+ </div>
+ <p class="muted">A list is saved here the first time you download its files.</p>
+ <div id="hiList"></div>
+</section>
+
+<section id="accounts" class="hidden">
+ <div class="acBanner panel hidden" style="margin-bottom:16px;border:2px solid var(--warn)"><b class="acbTxt"></b><div class="acts" style="margin-top:8px"><button class="main acbDl">Download updated ACCOUNT_DETAILS_ICICI_BANK.xlsx</button></div></div>
+ <div class="panel">
+  <div class="bhead"><div><h2 class="big">Account list</h2><div class="muted" id="acCount"></div></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end"><div><label for="acFile">Load account details file (.xlsx)</label><input type="file" id="acFile" accept=".xlsx,.xls"></div><button id="acExport">Download account list (.xlsx)</button></div></div>
+  <div class="add" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));margin-top:12px">
+   <div><label for="acName">Beneficiary name (as in bank)</label><input id="acName"></div>
+   <div><label for="acAcct">Account number</label><input id="acAcct" inputmode="numeric"></div>
+   <div><label for="acIfsc">IFSC</label><input id="acIfsc" style="text-transform:uppercase"></div>
+   <div><label for="acNote">Nickname / note (name used in register)</label><input id="acNote"></div>
+   <div><label for="acTally">Tally ledger name (exactly as in Tally)</label><input id="acTally" placeholder="Same as name if empty"></div>
+   <div style="display:flex;gap:8px"><button id="acSave" class="main">Add account</button><button id="acCancel" class="hidden">Cancel</button></div>
+  </div>
+  <div id="acMsg" class="muted" style="margin-top:6px"></div>
+  <div style="margin-top:16px"><label for="acSearch">Search</label><input id="acSearch" placeholder="Name, nickname, account or IFSC"></div>
+  <div class="scroll" style="margin-top:8px"><table class="stack" id="acTable"><thead><tr><th>Name</th><th>Nickname / note</th><th>Bank · IFSC</th><th>Account no.</th><th>Checks</th><th></th></tr></thead><tbody></tbody></table></div>
+ </div>
+</section>
+
+<section id="settings" class="hidden">
+ <div class="panel" style="max-width:720px">
+  <h2 class="big">ICICI file settings</h2>
+  <p class="muted">These go into every row of the upload file.</p>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px">
+   <div><label for="stDebit">Debit account (MF DHOTHIS ICICI)</label><input id="stDebit" inputmode="numeric"></div>
+   <div><label for="stMobile">Mobile number</label><input id="stMobile" inputmode="numeric"></div>
+   <div><label for="stProd">Payment product code</label><input id="stProd"></div>
+   <div><label for="stMode">Payment mode</label><select id="stMode"><option>NEFT</option><option>RTGS</option><option>IMPS</option><option>FT</option></select></div>
+   <div><label for="stIcic">Mode for parties with an ICICI account</label><select id="stIcic"><option value="">Same as above</option><option>FT</option><option>IFT</option><option>NEFT</option></select></div>
+   <div><label for="stNarr">Narration / remark</label><input id="stNarr"></div>
+   <div><label for="stTCo">Tally company name</label><input id="stTCo"></div>
+   <div><label for="stTBank">Tally bank ledger (ICICI)</label><input id="stTBank"></div>
+  </div>
+  <div class="acts"><button id="stSave" class="main">Save settings</button><span id="stMsg" class="muted"></span></div>
+ </div>
+ <div class="panel" style="max-width:720px;margin-top:16px">
+  <h2 class="big">Backup</h2>
+  <p class="muted">Accounts, lists and settings are saved online in Firebase and are the same on every signed-in phone and computer. Download a backup now and then and keep it on a pen drive.</p>
+  <p class="muted"><b>Moving in:</b> to load the 197 accounts, choose <i>MF DHOTHIS payments accounts import.json</i> below. To bring lists from the old offline file, open it, press <i>Download backup</i> there, then choose that backup here. Existing accounts are kept; matching ones are updated.</p>
+  <div id="bkInfo" class="muted"></div>
+  <div class="acts"><button id="bkSave" class="main">Download backup</button><div><label for="bkFile">Load a backup or import file</label><input type="file" id="bkFile" accept=".json"></div></div>
+  <div id="bkMsg" class="muted"></div>
+ </div>
+ <div class="panel" style="max-width:720px;margin-top:16px">
+  <h2 class="big">Photo reading</h2>
+  <p class="muted">Reading the register photo uses Google Gemini through your own API key (from aistudio.google.com/apikey). Without a key, type the parties in with the search box. The key is saved in your Firebase, so only signed-in users can use it; it is never in the page itself.</p>
+  <div id="apiInfo" class="muted"></div>
+  <div class="acts"><div style="flex:1 1 260px"><label for="apiKey">Gemini API key</label><input id="apiKey" type="password" autocomplete="off" placeholder="AIza…"></div><button id="apiSave" class="main">Save key</button><button id="apiDel" class="red">Remove key</button></div>
+  <div id="apiMsg" class="muted"></div>
+ </div>
+</section>
+
+</main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config-payments.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const HEAD=['PYMT_PROD_TYPE_CODE','PYMT_MODE','DEBIT_ACC_NO','BNF_NAME','BENE_ACC_NO','BENE_IFSC','AMOUNT','DEBIT_NARR','CREDIT_NARR','MOBILE_NUM','EMAIL_ID','REMARK','PYMT_DATE','REF_NO','ADDL_INFO1','ADDL_INFO2','ADDL_INFO3','ADDL_INFO4','ADDL_INFO5'];
+const DEF={debitAcc:'848405000010',mobile:'9447442213',prodCode:'PAB_VENDOR',mode:'NEFT',narr:'PAYMENT',tallyCo:'MF DHOTHIS',tallyBank:'ICICI BANK'};
+const BANK={SBIN:'SBI',CNRB:'Canara',TMBL:'TMB',KVBL:'Karur Vysya',IOBA:'IOB',IDIB:'Indian Bank',UBIN:'Union Bank',CIUB:'City Union',SIBL:'South Indian',HDFC:'HDFC',UTIB:'Axis',ICIC:'ICICI',KKBK:'Kotak',FDRL:'Federal',BKID:'Bank of India',PUNB:'PNB',MAHB:'Bank of Maharashtra',UCBA:'UCO',KARB:'Karnataka Bank',KLGB:'Kerala Gramin',PSIB:'Punjab & Sind',DBSS:'DBS',IBKL:'IDBI',BARB:'Bank of Baroda',ESFB:'Equitas',TNSC:'TN State Co-op',KSBK:'Karnataka State Co-op',IDFB:'IDFC First',YESB:'Yes Bank',INDB:'IndusInd',CSBK:'CSB',AUBL:'AU Bank'};
+const bank=i=>BANK[(i||'').slice(0,4)]||(i||'').slice(0,4);
+const S={db:null,user:null,dl:null,admin:false,write:null,me:null,parties:new Map(),batches:new Map(),cfg:{...DEF},names:{},loaded:{p:0,b:0},lines:[],listId:null,ph:[],tpl:null,newFor:null};
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const toDMY=iso=>{const [y,m,d]=(iso||'').split('-');return d?d+'-'+m+'-'+y:''};
+const inr=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
+const num=n=>Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
+const amtStr=n=>{n=Math.round(Number(n)*100)/100;return Number.isInteger(n)?String(n):n.toFixed(2)};
+const digits=s=>String(s??'').replace(/\D/g,'');
+const clean=s=>String(s??'').replace(/\u00a0/g,' ').replace(/\s+/g,' ').trim();
+const cleanIfsc=s=>String(s??'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const okIfsc=s=>/^[A-Z]{4}0[A-Z0-9]{6}$/.test(s);
+const okAcct=s=>/^\d{6,18}$/.test(s);
+const key=(a,i)=>'p_'+a+'_'+i;
+const when=t=>t?new Date(t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+const nm=id=>id?(S.names[id]||'Someone'):'Someone';
+const status=t=>{$('#status').textContent=t};
+const sorted=()=>[...S.parties.entries()].sort((a,b)=>a[1].name.localeCompare(b[1].name));
+
+// ---------- checks ----------
+function lineChecks(l,lines){
+ const out=[];
+ if(!clean(l.name))out.push(['bad','Name missing']);
+ if(!okAcct(l.acct))out.push(['bad','Account number looks wrong']);
+ if(!okIfsc(l.ifsc))out.push(['bad','IFSC looks wrong']);
+ if(!(Number(l.amount)>0))out.push(['bad','Amount missing']);
+ const p=S.parties.get(key(l.acct,l.ifsc));
+ if(!p)out.push(['warn','Not in account list']);
+ else if(clean(p.name).toUpperCase()!==clean(l.name).toUpperCase())out.push(['warn','Name differs from list: '+p.name]);
+ if(lines&&lines.filter(x=>x.acct===l.acct&&x.ifsc===l.ifsc).length>1)out.push(['warn','Same account twice']);
+ if(/^ICIC/.test(l.ifsc))out.push(['ok','ICICI account · '+((S.tpl?.cfg||S.cfg).icicMode||(S.tpl?.cfg||S.cfg).mode)]);
+ return out;
+}
+const tags=c=>c.length?c.map(([k,t])=>`<span class="tag t-${k}">${esc(t)}</span>`).join(''):'<span class="tag t-ok">OK</span>';
+const blocking=L=>L.some(l=>lineChecks(l,L).some(c=>c[0]==='bad'));
+
+// ---------- list ----------
+const tb=$('#mkTable tbody');
+function renderMake(){
+ const L=S.lines;
+ tb.innerHTML=L.map((l,i)=>`<tr data-i="${i}"><td>${i+1}</td><td><b>${esc(l.name)}</b>${l.note?`<div class="muted">${esc(l.note)}</div>`:''}</td><td>${esc(bank(l.ifsc))}<div class="muted">${esc(l.ifsc)}</div></td><td>${esc(l.acct)}</td><td class="n"><input class="amt" type="number" min="1" step="0.01" inputmode="decimal" aria-label="Amount for ${esc(l.name)}" value="${l.amount>0?esc(amtStr(l.amount)):''}"></td><td class="ck">${tags(lineChecks(l,L))}</td><td><button class="x" aria-label="Remove ${esc(l.name)}">Remove</button></td></tr>`).join('');
+ $('#mkEmpty').classList.toggle('hidden',L.length>0);
+ $('#mkTitle').textContent=S.listId?'Payment list (saved — changes update it)':'Payment list';
+ totals();
+}
+function totals(){
+ const L=S.lines,t=L.reduce((s,l)=>s+(Number(l.amount)||0),0),bad=blocking(L);
+ $('#mkTotal').textContent=inr(t);$('#mkCount').textContent=L.length+' payment'+(L.length===1?'':'s');
+ const off=!L.length||bad;
+ ['#dlIcici','#dlXls','#dlPdf'].forEach(s=>$(s).disabled=off||!S.dl);
+ 
+ if(bad)$('#mkMsg').textContent='Fix the red items before downloading.';
+}
+tb.addEventListener('input',e=>{if(!e.target.classList.contains('amt'))return;S.lines[+e.target.closest('tr').dataset.i].amount=Number(e.target.value)||0;[...tb.rows].forEach((r,j)=>r.querySelector('.ck').innerHTML=tags(lineChecks(S.lines[j],S.lines)));totals()});
+tb.addEventListener('click',e=>{if(!e.target.classList.contains('x'))return;S.lines.splice(+e.target.closest('tr').dataset.i,1);renderMake()});
+$('#mkClear').addEventListener('click',()=>{S.lines=[];S.listId=null;renderMake();$('#mkMsg').textContent='List cleared.'});
+const lineOf=p=>({name:p.name,acct:p.acct,ifsc:p.ifsc,note:p.note||''});
+
+// party picker
+let pick=null,hits=[],hi=0;
+const sq=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[b.length]}
+function search(q){
+ const k=sq(q);if(!k)return[];const d=digits(q),out=[];
+ for(const p of S.parties.values()){
+  const n=sq(p.name),o=sq(p.note),words=(p.name+' '+(p.note||'')).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  let s=n.startsWith(k)?5:words.some(w=>w.startsWith(k))?4:n.includes(k)?3:o.includes(k)?2:(d.length>=4&&p.acct.includes(d))?2:0;
+  if(!s&&k.length>=4&&words.concat([n]).some(w=>Math.min(lev(k,w.slice(0,k.length)),lev(k,w))<=(k.length>=7?2:1)))s=1;
+  if(s)out.push([s,p]);
+ }
+ return out.sort((a,b)=>b[0]-a[0]||a[1].name.localeCompare(b[1].name)).slice(0,10).map(x=>x[1]);
+}
+const mark=(t,q)=>{const k=clean(q).toLowerCase(),i=k?String(t).toLowerCase().indexOf(k):-1;return i<0?esc(t):esc(t.slice(0,i))+'<mark>'+esc(t.slice(i,i+k.length))+'</mark>'+esc(t.slice(i+k.length))};
+function showSugg(){const u=$('#sugg');if(!hits.length){u.classList.add('hidden');$('#pkName').setAttribute('aria-expanded','false');return}
+ const q=$('#pkName').value;u.innerHTML=hits.map((p,i)=>`<li role="option" data-i="${i}" aria-selected="${i===hi}"><b>${mark(p.name,q)}</b>${p.note?' · '+mark(p.note,q):''}<div class="muted">${esc(bank(p.ifsc))} ${esc(p.ifsc)} · A/c ${esc(p.acct)}</div></li>`).join('');u.classList.remove('hidden');$('#pkName').setAttribute('aria-expanded','true')}
+function choose(p){pick=p;$('#pkName').value=p.name;$('#pkInfo').textContent=`${bank(p.ifsc)} ${p.ifsc} · A/c ${p.acct}${p.note?' · '+p.note:''}`;hits=[];showSugg();$('#pkAmt').focus()}
+$('#pkName').addEventListener('input',e=>{pick=null;$('#pkInfo').textContent='';hits=search(e.target.value);hi=0;showSugg()});
+$('#pkName').addEventListener('keydown',e=>{if(e.key==='ArrowDown'&&hits.length){hi=(hi+1)%hits.length;showSugg();e.preventDefault()}else if(e.key==='ArrowUp'&&hits.length){hi=(hi-1+hits.length)%hits.length;showSugg();e.preventDefault()}else if(e.key==='Enter'&&hits.length){choose(hits[hi]);e.preventDefault()}else if(e.key==='Escape'){hits=[];showSugg()}});
+$('#sugg').addEventListener('pointerdown',e=>{const li=e.target.closest('li');if(li){e.preventDefault();choose(hits[+li.dataset.i])}});
+$('#pkName').addEventListener('blur',()=>setTimeout(()=>{hits=[];showSugg()},150));
+function addPick(){
+ if(!pick){$('#pkInfo').textContent='Pick a party from the list first. New party? Add it in Account list.';$('#pkName').focus();return}
+ const a=Number($('#pkAmt').value);if(!(a>0)){$('#pkInfo').textContent='Enter the amount.';$('#pkAmt').focus();return}
+ S.lines.push({...lineOf(pick),amount:a});pick=null;$('#pkName').value='';$('#pkAmt').value='';$('#pkInfo').textContent='';renderMake();$('#pkName').focus();
+}
+$('#pkAdd').addEventListener('click',addPick);
+$('#pkAmt').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addPick()}});
+
+// old ICICI file = template (rows erased)
+const readBook=f=>f.arrayBuffer().then(b=>XLSX.read(b,{type:'array'}));
+$('#mkFile').addEventListener('change',async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{
+  if(!window.XLSX)throw new Error('Excel reader did not load; reopen the page.');
+  const wb=await readBook(f);let found=false;
+  for(const sn of wb.SheetNames){
+   const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:false,defval:''});
+   const h=rows.findIndex(r=>r.some(c=>String(c).trim().toUpperCase()==='BNF_NAME'));if(h<0)continue;
+   const head=rows[h].map(c=>String(c).trim().toUpperCase());while(head.length&&!head[head.length-1])head.pop();
+   const first=rows.slice(h+1).find(r=>r.some(c=>String(c).trim()))||[];const v=n=>{const i=head.indexOf(n);return i<0?'':clean(first[i])};
+   const old=rows.slice(h+1).filter(r=>r.some(c=>String(c).trim())).length;
+   const cfg={...S.cfg};
+   if(digits(v('DEBIT_ACC_NO')))cfg.debitAcc=digits(v('DEBIT_ACC_NO'));if(digits(v('MOBILE_NUM')))cfg.mobile=digits(v('MOBILE_NUM'));
+   if(v('PYMT_PROD_TYPE_CODE'))cfg.prodCode=v('PYMT_PROD_TYPE_CODE').toUpperCase();if(v('PYMT_MODE'))cfg.mode=v('PYMT_MODE').toUpperCase();if(v('DEBIT_NARR'))cfg.narr=v('DEBIT_NARR').toUpperCase();
+   S.tpl={head,cfg,name:f.name,sheet:sn};found=true;
+   $('#tplInfo').textContent=`Using ${f.name} as the template: its ${old} old rows are erased. Layout kept (${head.length} columns), debit A/c ${cfg.debitAcc}, ${cfg.mode}.`;
+   $('#mkMsg').textContent='Template loaded. The ICICI file you download will have only the payments in the list below, in this file\'s layout.';
+   break;
+  }
+  if(!found){S.tpl=null;$('#tplInfo').textContent='That file has no BNF_NAME column, so it is not an ICICI upload file. Using the standard layout.'}
+ }catch(err){S.tpl=null;$('#tplInfo').textContent='Could not read that file: '+err.message+'. Using the standard layout.'}
+});
+
+// ---------- photo of the register ----------
+let SAMPLE=null,phCtl=null;
+function phOpts(sel){return '<option value="">— choose party —</option><option value="__new">+ New party (add to account list)…</option>'+sorted().map(([k,p])=>`<option value="${esc(k)}"${k===sel?' selected':''}>${esc(p.name)}${p.note?' · '+esc(p.note):''}</option>`).join('')}
+function renderPh(){
+ $('#phTable tbody').innerHTML=S.ph.map((x,i)=>`<tr data-i="${i}"><td><input type="checkbox" class="on" aria-label="Use row ${i+1}"${x.on?' checked':''}></td><td><b>${esc(x.written||'?')}</b>${x.date?` <span class="muted">${esc(x.date)}</span>`:''}<div>${x.signed?'<span class="tag t-ok">signed</span>':'<span class="tag t-bad">not signed</span>'}${x.gpay?'<span class="tag t-warn">GPay</span>':''}${x.sure==='low'?'<span class="tag t-warn">check this</span>':''}${!x.key?'<span class="tag t-warn">choose party</span>':''}</div></td><td class="n"><input class="amt pa" type="number" min="1" step="0.01" inputmode="decimal" value="${x.amount>0?esc(amtStr(x.amount)):''}" aria-label="Amount row ${i+1}"></td><td><select class="pk" aria-label="Party for row ${i+1}">${phOpts(x.key)}</select></td></tr>`).join('');
+}
+$('#phTable').addEventListener('change',e=>{const tr=e.target.closest('tr');if(!tr)return;const x=S.ph[+tr.dataset.i];
+ if(e.target.classList.contains('on'))x.on=e.target.checked;
+ if(e.target.classList.contains('pk')&&e.target.value==='__new'){e.target.value=x.key||'';S.newFor=+tr.dataset.i;resetAc();$('#acName').value=x.written&&x.written!=='?'?x.written.toUpperCase():'';$('#acNote').value=x.written&&x.written!=='?'?x.written:'';$('#acMsg').textContent='Add the new party\'s bank details. After saving you go back to the photo rows.';setTab('accounts');$('#acName').focus();return}
+ if(e.target.classList.contains('pk')){x.key=e.target.value;x.manual=!!x.key;if(x.key&&x.amount>0&&x.signed){x.on=true;tr.querySelector('.on').checked=true}}});
+$('#phTable').addEventListener('input',e=>{if(e.target.classList.contains('pa'))S.ph[+e.target.closest('tr').dataset.i].amount=Number(e.target.value)||0});
+$('#phStop').addEventListener('click',()=>{phCtl?.abort();S.ph=[];$('#phPanel').classList.add('hidden')});
+async function rememberNames(rows){
+ if(!S.db)return;const done=[];
+ for(const x of rows){const p=S.parties.get(x.key);if(!p)continue;const w=clean(x.written);
+  const have=(p.name+' / '+(p.note||'')).toLowerCase().split(/\s*\/\s*/).map(s=>s.replace(/[^a-z0-9]/g,''));
+  if(have.includes(w.toLowerCase().replace(/[^a-z0-9]/g,'')))continue;
+  const note=p.note?p.note+' / '+w:w;
+  try{await S.db.doc('parties/'+x.key).set({...p,note,updatedAt:Date.now(),updatedBy:S.me});done.push(w+' → '+p.name)}catch{}}
+ if(done.length)$('#mkMsg').textContent+=' Remembered for next time: '+done.join(', ')+'.';
+}
+$('#phAdd').addEventListener('click',()=>{
+ const use=S.ph.filter(x=>x.on),miss=use.filter(x=>!x.key||!(x.amount>0));
+ if(!use.length){$('#phAddMsg').textContent='Tick at least one row.';return}
+ if(miss.length){$('#phAddMsg').textContent='Choose the party and amount for: '+miss.map(x=>x.written||'?').join(', ');return}
+ for(const x of use)S.lines.push({...lineOf(S.parties.get(x.key)),amount:x.amount});
+ const learn=use.filter(x=>x.manual&&x.written&&x.written!=='?');
+ S.ph=[];$('#phPanel').classList.add('hidden');renderMake();
+ $('#mkMsg').textContent=`Put ${use.length} payments in the list. Check them, then download.`;rememberNames(learn);$('#mkTable').scrollIntoView?.({block:'start'});
+});
+$('#mkPhoto').addEventListener('change',async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ if(!SAMPLE){$('#mkMsg').textContent='Photo reading is not ready.';return}
+ const list=sorted();
+ const table=list.map(([k,p],i)=>`${i+1} | ${p.name} | ${p.note||''}`).join('\n');
+ const prompt=`This photo shows a page of a handwritten payment register from a dhoti shop in Coimbatore, India. Columns are usually: Name (often a short form or nickname, sometimes with a date), Rs (amount), and Signature. The owner signs a row (a signature such as "Jagathkumar") to approve that payment.
+
+1. List every row that has an amount. Amounts use Indian grouping (1,57,765 = 157765). If an amount is struck out and a new one written above or beside it, use the new one. If an amount is struck out with no new amount, give amount 0. Skip rows with no amount at all.
+2. signed = true only if that row has the owner's signature in the signature column.
+3. gpay = true if the row says Gpay / GPay / UPI (paid another way).
+4. Match each payee to ONE account in the list below by name or nickname/note (for example "Hustham Tex" = "SREE HUSTHAM TEXTILES", "AKR Ranjith" = the account whose note is "AKR"). Give its number n, or null if you are not reasonably sure. Never guess between two similar names (for example "Lord Venkateswara" and "Shri Venkateswara" are different parties): use null.
+5. date: the page date written at the top, as written.
+
+Reply with only JSON: {"pageDate":"16.12.26","rows":[{"written":"name as written","amount":12345,"n":12,"signed":true,"gpay":false,"sure":"high"}],"note":"one short line about anything unclear, or empty"}
+Use "sure":"low" when the name or amount is hard to read.
+
+Account list (n | name | nickname/note):
+${table}`;
+ $('#phPanel').classList.remove('hidden');$('#phTable tbody').innerHTML='';$('#phAddMsg').textContent='';
+ $('#phMsg').textContent='Reading the photo… this can take up to a minute.';
+ phCtl=new AbortController();
+ try{
+  const res=await SAMPLE.json(prompt,{images:[f],signal:phCtl.signal,cache:false});
+  const rows=Array.isArray(res?.rows)?res.rows:[];
+  S.ph=rows.map(x=>{const n=Number(x?.n),k=Number.isInteger(n)&&n>=1&&n<=list.length?list[n-1][0]:'';const amount=Number(String(x?.amount??'').replace(/[^0-9.]/g,''))||0;const signed=!!x?.signed,gpay=!!x?.gpay;
+   return {written:clean(x?.written).slice(0,80),amount,key:k,signed,gpay,sure:x?.sure==='low'?'low':'high',on:!!k&&amount>0&&signed&&!gpay}});
+  renderPh();
+  const sig=S.ph.filter(x=>x.signed&&x.amount>0).length,on=S.ph.filter(x=>x.on).length;
+  $('#phMsg').textContent=S.ph.length?`Page ${clean(res?.pageDate)||''}: ${S.ph.length} rows with amounts, ${sig} signed. Ticked ${on} (signed and matched). Check each name and amount against the register. Rows marked "choose party" need you to pick the account.`+(clean(res?.note)?' Note: '+clean(res.note).slice(0,200):''):'No rows with amounts found. Take the photo straight on, with names and amounts on the same page.';
+ }catch(err){
+  $('#phMsg').textContent=err.code==='cancelled'?'Cancelled.':err.code==='no_key'?'Photo reading is off: add your Gemini API key in Settings, or type the parties below.':err.code==='bad_key'?'The Gemini API key was refused. Check it in Settings.':err.code==='offline'?'Could not reach Gemini. Check the internet connection.':err.code==='rate_limited'?'Too many requests right now. Try again in a little while.':err.code==='image_rejected'?'That photo could not be read. Try a JPEG or PNG photo.':err.code==='invalid_json'?'Could not understand the reply. Try again with a clearer photo.':'Could not read the photo ('+(err.code||'error')+'). Try again.';
+ }
+});
+
+// ---------- files ----------
+const fname=()=>`MF_DHOTHIS_ICICI_${(S.tpl?.cfg||S.cfg).mode}_${toDMY(today()).replace(/-/g,'.')}_-`;
+function buildRows(L,c,head){const d=toDMY(today());head=head||HEAD;
+ const val=(n,l)=>({PYMT_PROD_TYPE_CODE:c.prodCode,PYMT_MODE:/^ICIC/.test(l.ifsc)&&c.icicMode?c.icicMode:c.mode,DEBIT_ACC_NO:c.debitAcc,BNF_NAME:clean(l.name),BENE_ACC_NO:l.acct,BENE_IFSC:l.ifsc,AMOUNT:amtStr(l.amount),DEBIT_NARR:c.narr,CREDIT_NARR:c.narr,MOBILE_NUM:c.mobile,EMAIL_ID:null,REMARK:c.narr,PYMT_DATE:d,REF_NO:'NA'}[n]??(/^ADDL_INFO/.test(n)?'NA':null));
+ return [head,...L.map(l=>head.map(n=>val(n,l)))]}
+function book(rows,sheet){const ws=XLSX.utils.aoa_to_sheet(rows.map(r=>r.map(v=>v==null?null:String(v))));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,sheet||'Sheet1');return wb}
+function pdfBlob(L,c){
+ if(!window.jspdf?.jsPDF)throw new Error('PDF maker did not load; reload the page');
+ const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'mm',format:'a4'});const W=210,M=12;
+ const tot=L.reduce((s,l)=>s+Number(l.amount),0);
+ doc.setFont('helvetica','bold');doc.setFontSize(16);doc.text('M.F. DHOTHIS — ICICI '+c.mode+' payments',M,16);
+ doc.setFont('helvetica','normal');doc.setFontSize(10);
+ doc.text(`Date: ${toDMY(today()).replace(/-/g,'.')}    Debit A/c: ${c.debitAcc}    ${L.length} payments`,M,23);
+ doc.setFont('helvetica','bold');doc.text('Total Rs. '+num(tot),W-M,23,{align:'right'});
+ const n=L.length,fs=n<=28?10:n<=38?8.5:n<=48?7.2:6.5,pd=n<=28?2.2:n<=38?1.5:1;
+ doc.autoTable({startY:28,margin:{left:M,right:M,bottom:22},theme:'grid',
+  head:[['#','Party','Bank · IFSC','Account no.','Amount Rs.']],
+  body:L.map((l,i)=>[String(i+1),clean(l.name)+(l.note?'\n'+l.note:''),bank(l.ifsc)+'\n'+l.ifsc,l.acct,num(l.amount)]),
+  foot:[['','Total','','',num(tot)]],
+  styles:{font:'helvetica',fontSize:fs,cellPadding:pd,lineColor:[150,150,150],lineWidth:.2,textColor:20,valign:'middle'},
+  headStyles:{fillColor:[200,55,30],textColor:255,fontStyle:'bold'},footStyles:{fillColor:[235,232,227],textColor:20,fontStyle:'bold',fontSize:fs+1},
+  columnStyles:{0:{cellWidth:9,halign:'center'},1:{cellWidth:68},2:{cellWidth:36},3:{cellWidth:41},4:{halign:'right',cellWidth:32}},
+  didParseCell:d=>{if(d.column.index===4&&d.section!=='body'&&d.section!=='foot')d.cell.styles.halign='right';if(d.section==='foot'&&d.column.index===4)d.cell.styles.halign='right'}});
+ const H=doc.internal.pageSize.getHeight(),pages=doc.getNumberOfPages();
+ doc.setPage(pages);doc.setFont('helvetica','normal');doc.setFontSize(10);
+ doc.text('Prepared by: ____________________',M,H-10);doc.text('Approved by: ____________________',W-M,H-10,{align:'right'});
+ return doc.output('blob');
+}
+async function saveList(L){
+ if(!S.db)return;const now=Date.now(),id=S.listId||('b'+now.toString(36)),old=S.batches.get(id);
+ const doc={date:today(),cfg:{...(S.tpl?.cfg||S.cfg)},lines:L.map(l=>({name:clean(l.name),acct:l.acct,ifsc:l.ifsc,note:l.note||'',amount:Math.round(Number(l.amount)*100)/100})),total:Math.round(L.reduce((s,l)=>s+Number(l.amount),0)*100)/100,createdBy:old?.createdBy||S.me,createdAt:old?.createdAt||now,updatedAt:now,downloads:(old?.downloads||0)+1,lastDownloadAt:now,lastDownloadBy:S.me};
+ if(old?.uploadedAt){S.listId=null;return saveList(L)}
+ try{await S.db.doc('batches/'+id).set(doc);S.listId=id}catch(err){status('List not saved to history ('+(err.code||err.message)+').')}
+}
+async function download(kind,L,c,msgEl,save,tpl){
+ try{
+  let data,name;
+  if(kind==='pdf'){data=pdfBlob(L,c);name=`MF DHOTHIS payments ${toDMY(today()).replace(/-/g,'.')}.pdf`}
+  else{const T=tpl?S.tpl:null,wb=book(buildRows(L,T?T.cfg:c,T?.head),T?.sheet);
+   if(kind==='xls'){data=new Blob([XLSX.write(wb,{bookType:'biff8',type:'array'})],{type:'application/vnd.ms-excel'});name=fname()+'.xls'}
+   else{data=new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})]);name=fname()+'.xlsx'}}
+  await S.dl.save({filename:name,data});
+  msgEl.textContent='Saved '+name+'.';
+  if(save)await saveList(L);
+ }catch(err){msgEl.textContent=err.code==='declined'?'Download cancelled.':'Download failed ('+(err.code||err.message)+').'}
+}
+$('#dlIcici').addEventListener('click',()=>download('xls',S.lines,S.tpl?.cfg||S.cfg,$('#mkMsg'),true,true));
+$('#dlXls').addEventListener('click',()=>download('xlsx',S.lines,S.tpl?.cfg||S.cfg,$('#mkMsg'),true,true));
+$('#dlPdf').addEventListener('click',()=>download('pdf',S.lines,S.tpl?.cfg||S.cfg,$('#mkMsg'),true,true));
+
+// ---------- history ----------
+const bsorted=()=>[...S.batches.entries()].sort((a,b)=>(b[1].updatedAt||0)-(a[1].updatedAt||0));
+function renderHistory(){
+ const B=bsorted();
+ $('#hiList').innerHTML=B.length?B.map(([id,b])=>`<article class="panel" style="margin-top:14px" data-id="${esc(id)}"><div class="bhead"><div><h3 style="font-size:20px">List of ${esc(toDMY(b.date))} · ${b.lines.length} payments</h3><div class="muted">Made by ${esc(nm(b.createdBy))} · downloaded ${b.downloads||0}× · last ${esc(when(b.lastDownloadAt))}</div><div>${b.uploadedAt?`<span class="tag t-ok">Uploaded to ICICI · ${esc(when(b.uploadedAt))} · ${esc(nm(b.uploadedBy))}</span>`:'<span class="tag t-warn">Not uploaded yet</span>'}${b.paidAt?`<span class="tag t-ok">Paid · ${esc(when(b.paidAt))} · ${esc(nm(b.paidBy))}</span>`:''}${b.tallyAt?`<span class="tag t-ok">In Tally · ${esc(when(b.tallyAt))}</span>`:''}</div></div><div class="big">${esc(inr(b.total))}</div></div>
+ <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600;min-height:32px">Show ${b.lines.length} lines</summary><div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Party</th><th>Bank · IFSC</th><th>Account no.</th><th class="n">Amount ₹</th></tr></thead><tbody>${b.lines.map((l,i)=>`<tr><td>${i+1}</td><td><b>${esc(l.name)}</b>${l.note?`<div class="muted">${esc(l.note)}</div>`:''}</td><td>${esc(bank(l.ifsc))}<div class="muted">${esc(l.ifsc)}</div></td><td>${esc(l.acct)}</td><td class="n">${esc(num(l.amount))}</td></tr>`).join('')}</tbody></table></div></details>
+ <div class="acts">${S.dl?'<button class="hx">ICICI file (.xls)</button><button class="hz">.xlsx</button><button class="hp">A4 sheet (PDF)</button>':''}${S.write!==false?`<button class="hu${b.uploadedAt?'':' main'}">${b.uploadedAt?'Undo uploaded':'Mark uploaded to ICICI'}</button><button class="hpd${b.uploadedAt&&!b.paidAt?' main':''}">${b.paidAt?'Undo paid':'Mark paid'}</button><button class="he">Open in list</button>${b.uploadedAt?'':'<button class="hd red">Delete</button>'}`:''}</div><div class="muted hm"></div></article>`).join(''):'<p class="panel">No lists yet.</p>';
+}
+$('#hiList').addEventListener('click',async e=>{
+ const art=e.target.closest('article');if(!art)return;const id=art.dataset.id,b=S.batches.get(id),msg=art.querySelector('.hm'),c={...DEF,...b.cfg};
+ if(e.target.closest('.hx'))download('xls',b.lines,c,msg,false);
+ else if(e.target.closest('.hz'))download('xlsx',b.lines,c,msg,false);
+ else if(e.target.closest('.hp'))download('pdf',b.lines,c,msg,false);
+ else if(e.target.closest('.hu')||e.target.closest('.hpd')){
+  const up=!!e.target.closest('.hu'),f=up?'uploaded':'paid',on=!b[f+'At'];
+  if(!up&&on&&!b.uploadedAt){msg.textContent='Mark it uploaded to ICICI first.';return}
+  const d=on?{[f+'At']:Date.now(),[f+'By']:S.me}:{[f+'At']:null,[f+'By']:null};if(up&&!on){d.paidAt=null;d.paidBy=null}if(!on&&b.tallyAt){msg.textContent='Already entered in Tally; undo that first in Tally.';return}
+  try{await S.db.doc('batches/'+id).update(d)}catch(err){msg.textContent='Not saved ('+(err.code||err.message)+').'}
+ }
+ else if(e.target.closest('.he')){S.lines=b.lines.map(l=>({...l}));S.listId=id;renderMake();setTab('make')}
+ else if(e.target.closest('.hd')){if(!art.dataset.del){art.dataset.del=1;msg.textContent='Press Delete again to remove this list.';return}try{await S.db.doc('batches/'+id).delete();if(S.listId===id)S.listId=null}catch(err){msg.textContent='Not deleted ('+(err.code||err.message)+').'}}
+});
+$('#regBtn').addEventListener('click',async()=>{
+ if(!S.dl)return;const rows=[['List date','Party','Nickname / note','Bank','IFSC','Account no.','Amount','Made by','Downloads','Uploaded to ICICI','Paid','In Tally']];
+ for(const [,b] of bsorted())for(const l of b.lines)rows.push([toDMY(b.date),l.name,l.note||'',bank(l.ifsc),l.ifsc,l.acct,Number(l.amount),nm(b.createdBy),b.downloads||0,b.uploadedAt?when(b.uploadedAt):'',b.paidAt?when(b.paidAt):'',b.tallyAt?when(b.tallyAt):'']);
+ const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[{wch:12},{wch:34},{wch:24},{wch:14},{wch:13},{wch:20},{wch:12},{wch:16},{wch:10}];
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Payments');
+ try{await S.dl.save({filename:'MF DHOTHIS payment register '+toDMY(today())+'.xlsx',data:new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})])})}catch(err){}
+});
+
+// ---------- Tally weekly ----------
+const dayOf=t=>{const d=new Date(t);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+(()=>{const d=new Date();const to=dayOf(d);d.setDate(d.getDate()-6);$('#tlFrom').value=dayOf(d);$('#tlTo').value=to})();
+const ledgerOf=l=>{const p=S.parties.get(key(l.acct,l.ifsc));return clean(p?.tally)||clean(p?.name)||clean(l.name)};
+function tallyRows(){
+ const f=$('#tlFrom').value||'0000',t=$('#tlTo').value||'9999',out=[],ids=[];
+ for(const [id,b] of bsorted()){if(!b.paidAt||b.tallyAt)continue;const d=dayOf(b.paidAt);if(d<f||d>t)continue;ids.push(id);
+  const c={...DEF,...b.cfg};
+  for(const l of b.lines){const mode=/^ICIC/.test(l.ifsc)&&c.icicMode?c.icicMode:c.mode,p=S.parties.get(key(l.acct,l.ifsc));
+   out.push({date:d,ledger:ledgerOf(l),amount:Number(l.amount),narr:`${mode} to ${clean(l.name)} ${bank(l.ifsc)} A/c ...${l.acct.slice(-4)} (${toDMY(d).replace(/-/g,'.')})`,set:!!clean(p?.tally),bid:id})}}
+ return {rows:out.sort((a,b)=>a.date.localeCompare(b.date)),ids};
+}
+function renderTally(){
+ const {rows,ids}=tallyRows(),tot=rows.reduce((s,r)=>s+r.amount,0),unset=new Set(rows.filter(r=>!r.set).map(r=>r.ledger));
+ $('#tlSum').innerHTML=rows.length?`<b>${rows.length} entries · ${esc(inr(tot))}</b> <span class="muted">from ${ids.length} paid list${ids.length===1?'':'s'}</span>`+(unset.size?`<div class="t-warn tag" style="margin-top:6px">${unset.size} part${unset.size===1?'y has':'ies have'} no Tally ledger name set; the bank name is used. If Tally names them differently, set it in Accounts or the import will fail for them.</div>`:''):'<span class="muted">Nothing to send: no lists marked Paid (and not yet in Tally) in these dates.</span>';
+ $('#tlTable tbody').innerHTML=rows.map(r=>`<tr><td>${esc(toDMY(r.date))}</td><td><b>${esc(r.ledger)}</b>${r.set?'':' <span class="tag t-warn">check name</span>'}</td><td class="n">${esc(num(r.amount))}</td><td class="muted">${esc(r.narr)}</td></tr>`).join('');
+ ['#tlXml','#tlXl','#tlDone'].forEach(s=>$(s).disabled=!rows.length||(s!=='#tlDone'&&!S.dl));
+}
+$('#tlFrom').addEventListener('change',renderTally);$('#tlTo').addEventListener('change',renderTally);
+const xe=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+function tallyXml(rows){
+ const co=xe(S.cfg.tallyCo||DEF.tallyCo),bk=xe(S.cfg.tallyBank||DEF.tallyBank);
+ const v=rows.map(r=>{const a=Number(r.amount).toFixed(2),d=r.date.replace(/-/g,''),L=xe(r.ledger);return `<TALLYMESSAGE xmlns:UDF="TallyUDF"><VOUCHER VCHTYPE="Payment" ACTION="Create" OBJVIEW="Accounting Voucher View"><DATE>${d}</DATE><EFFECTIVEDATE>${d}</EFFECTIVEDATE><VOUCHERTYPENAME>Payment</VOUCHERTYPENAME><PARTYLEDGERNAME>${L}</PARTYLEDGERNAME><NARRATION>${xe(r.narr)}</NARRATION><PERSISTEDVIEW>Accounting Voucher View</PERSISTEDVIEW><ALLLEDGERENTRIES.LIST><LEDGERNAME>${L}</LEDGERNAME><ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE><AMOUNT>-${a}</AMOUNT></ALLLEDGERENTRIES.LIST><ALLLEDGERENTRIES.LIST><LEDGERNAME>${bk}</LEDGERNAME><ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE><AMOUNT>${a}</AMOUNT></ALLLEDGERENTRIES.LIST></VOUCHER></TALLYMESSAGE>`}).join('\n');
+ return `<ENVELOPE><HEADER><TALLYREQUEST>Import Data</TALLYREQUEST></HEADER><BODY><IMPORTDATA><REQUESTDESC><REPORTNAME>Vouchers</REPORTNAME><STATICVARIABLES><SVCURRENTCOMPANY>${co}</SVCURRENTCOMPANY></STATICVARIABLES></REQUESTDESC><REQUESTDATA>\n${v}\n</REQUESTDATA></IMPORTDATA></BODY></ENVELOPE>`;
+}
+const tlName=()=>`MF DHOTHIS Tally payments ${toDMY($('#tlFrom').value).replace(/-/g,'.')} to ${toDMY($('#tlTo').value).replace(/-/g,'.')}`;
+$('#tlXml').addEventListener('click',async()=>{const {rows}=tallyRows();if(!rows.length||!S.dl)return;
+ try{await S.dl.save({filename:tlName()+'.xml',data:new Blob([tallyXml(rows)],{type:'application/xml'})});$('#tlMsg').textContent='Saved. In Tally: Import → Vouchers → choose the .xml file. After it imports without errors, press "Mark these as entered in Tally".'}
+ catch(err){$('#tlMsg').textContent=err.code==='declined'?'Download cancelled.':'Download failed ('+(err.code||err.message)+').'}});
+$('#tlXl').addEventListener('click',async()=>{const {rows}=tallyRows();if(!rows.length||!S.dl)return;
+ const aoa=[['Date','Voucher type','Debit: party ledger','Credit: bank ledger','Amount','Narration'],...rows.map(r=>[toDMY(r.date),'Payment',r.ledger,S.cfg.tallyBank||DEF.tallyBank,r.amount,r.narr])];
+ const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:12},{wch:10},{wch:34},{wch:16},{wch:12},{wch:60}];const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Tally entries');
+ try{await S.dl.save({filename:tlName()+'.xlsx',data:new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})])})}catch(err){}});
+$('#tlDone').addEventListener('click',async()=>{const {ids}=tallyRows();if(!ids.length)return;
+ if(!$('#tlDone').dataset.sure){$('#tlDone').dataset.sure=1;$('#tlMsg').textContent='Press again to confirm these were imported into Tally. They will not be taken again.';return}
+ delete $('#tlDone').dataset.sure;let n=0;for(const id of ids){try{await S.db.doc('batches/'+id).update({tallyAt:Date.now(),tallyBy:S.me});n++}catch{}}
+ $('#tlMsg').textContent=`Marked ${n} list${n===1?'':'s'} as entered in Tally.`});
+
+// ---------- accounts ----------
+let editAc=null;
+function renderAccounts(){
+ const q=clean($('#acSearch').value).toUpperCase(),d=digits(q),all=sorted();
+ const k=sq(q),list=k?all.filter(([,p])=>sq(p.name).includes(k)||sq(p.note).includes(k)||sq(p.ifsc).includes(k)||(d.length>=3&&p.acct.includes(d))):all;
+ const bad=all.filter(([,p])=>!okIfsc(p.ifsc)||!okAcct(p.acct)).length;
+ $('#acCount').textContent=`${all.length} accounts`+(bad?` · ${bad} with a problem`:'');
+ $('#acTable tbody').innerHTML=list.slice(0,300).map(([k,p])=>{const c=[];if(!okIfsc(p.ifsc))c.push(['bad','IFSC looks wrong']);if(!okAcct(p.acct))c.push(['bad','Account number looks wrong']);
+  return `<tr data-k="${esc(k)}"><td><b>${esc(p.name)}</b>${p.tally?`<div class="muted">Tally: ${esc(p.tally)}</div>`:''}</td><td>${esc(p.note||'')}</td><td>${esc(bank(p.ifsc))}<div class="muted">${esc(p.ifsc)}</div></td><td>${esc(p.acct)}</td><td>${c.length?tags(c):''}</td><td>${S.write!==false?'<button class="x ae">Edit</button>':''}</td></tr>`}).join('')+(list.length>300?`<tr><td colspan="6" class="muted">Showing 300 of ${list.length}. Search to narrow.</td></tr>`:'');
+}
+$('#acSearch').addEventListener('input',renderAccounts);
+$('#acTable').addEventListener('click',e=>{if(!e.target.classList.contains('ae'))return;const k=e.target.closest('tr').dataset.k,p=S.parties.get(k);editAc=k;$('#acName').value=p.name;$('#acAcct').value=p.acct;$('#acIfsc').value=p.ifsc;$('#acNote').value=p.note||'';$('#acTally').value=p.tally||'';$('#acSave').textContent='Save changes';$('#acCancel').classList.remove('hidden');$('#acMsg').textContent='';$('#acName').focus()});
+function resetAc(){editAc=null;['#acName','#acAcct','#acIfsc','#acNote','#acTally'].forEach(s=>$(s).value='');$('#acSave').textContent='Add account';$('#acCancel').classList.add('hidden')}
+$('#acCancel').addEventListener('click',()=>{resetAc();$('#acMsg').textContent=''});
+$('#acSave').addEventListener('click',async()=>{
+ const name=clean($('#acName').value),acct=digits($('#acAcct').value),ifsc=cleanIfsc($('#acIfsc').value),note=clean($('#acNote').value),tally=clean($('#acTally').value);
+ if(!name||!okAcct(acct)||!okIfsc(ifsc)){$('#acMsg').textContent=!name?'Enter the name.':!okAcct(acct)?'Account number should be 6 to 18 digits.':'IFSC should be 11 characters, like SBIN0003061 (5th is zero).';return}
+ const k=key(acct,ifsc),old=editAc?S.parties.get(editAc):null;
+ if(!editAc&&S.parties.has(k)){$('#acMsg').textContent='This account is already in the list as '+S.parties.get(k).name+'.';return}
+ try{
+  if(old&&editAc===k)await S.db.doc('parties/'+k).set({...old,name,note,tally,updatedAt:Date.now(),updatedBy:S.me});
+  else{await S.db.doc('parties/'+k).set({name,acct,ifsc,note,tally,addedAt:Date.now(),addedBy:S.me,src:'app'});if(old)await S.db.doc('parties/'+editAc).delete()}
+  $('#acMsg').textContent='Saved '+name+'. Remember to download the updated account list file.';resetAc();
+  if(S.newFor!=null&&S.ph[S.newFor]){if(!S.parties.has(k))S.parties.set(k,{name,acct,ifsc,note,addedAt:Date.now()});const x=S.ph[S.newFor];x.key=k;x.manual=false;x.on=x.amount>0&&x.signed;S.newFor=null;renderPh();setTab('make');$('#phMsg').textContent='Added '+name+' and picked it for "'+(x.written||'?')+'".'}
+ }catch(err){$('#acMsg').textContent=err.code==='invalid_argument'?'Not saved.':'Not saved ('+(err.code||err.message)+').'}
+});
+$('#acFile').addEventListener('change',async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;const msg=$('#acMsg');
+ try{
+  const wb=await readBook(f),found=[];
+  for(const sn of wb.SheetNames){
+   const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:false,defval:''});
+   const h=rows.findIndex(r=>r.some(c=>/ACCOUNT/i.test(c))&&r.some(c=>/IFSC/i.test(c)));if(h<0)continue;
+   const H=rows[h].map(c=>String(c).toUpperCase());const cA=H.findIndex(c=>c.includes('ACCOUNT')),cI=H.findIndex(c=>c.includes('IFSC')),cN=H.findIndex(c=>c.includes('NAME'));
+   for(const r of rows.slice(h+1)){const name=clean(r[cN]),acct=digits(r[cA]),ifsc=cleanIfsc(r[cI]);if(name&&acct)found.push({name,acct,ifsc,note:clean(r[cI+1]||'')})}
+  }
+  const fresh=found.filter((p,i)=>!S.parties.has(key(p.acct,p.ifsc))&&found.findIndex(q=>q.acct===p.acct&&q.ifsc===p.ifsc)===i);
+  if(!fresh.length){msg.textContent=`Read ${found.length} accounts from ${f.name}. All are already in the list.`;return}
+  let n=0;for(const p of fresh){await S.db.doc('parties/'+key(p.acct,p.ifsc)).set({...p,addedAt:Date.now(),addedBy:S.me,src:f.name});n++;msg.textContent=`Adding new accounts… ${n}/${fresh.length}`}
+  msg.textContent=`Added ${n} new accounts from ${f.name}.`;
+ }catch(err){msg.textContent='Could not load: '+(err.code==='invalid_argument'?'not saved.':(err.code||err.message))}
+});
+let lastEx=0;try{lastEx=+localStorage.getItem('mfAcExport')||0}catch{}
+const changedAt=p=>Math.max(p.addedAt||0,p.updatedAt||0);
+function renderBanner(){
+ const n=[...S.parties.values()].filter(p=>changedAt(p)>lastEx).length;
+ document.querySelectorAll('.acBanner').forEach(b=>{b.classList.toggle('hidden',!n||!S.dl);b.querySelector('.acbTxt').textContent=`${n} account${n===1?'':'s'} added or changed since your account list file was last downloaded. Download the updated file to keep your copy the same.`});
+}
+async function exportAccounts(){
+ if(!S.dl)return;
+ const all=[...S.parties.values()],base=all.filter(p=>!p.addedAt).sort((a,b)=>a.name.localeCompare(b.name)),added=all.filter(p=>p.addedAt).sort((a,b)=>a.addedAt-b.addedAt);
+ const rows=[['S.NO','BENIFICIARY NAME','ACCOUNT NUMBER','IFSC CODE','NOTE'],...[...base,...added].map((p,i)=>[String(i+1),p.name,p.acct,p.ifsc,p.note||''])];
+ const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[{wch:6},{wch:40},{wch:22},{wch:14},{wch:30}];
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Sheet1');
+ try{await S.dl.save({filename:'ACCOUNT_DETAILS_ICICI_BANK.xlsx',data:new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})])});lastEx=Date.now();try{localStorage.setItem('mfAcExport',String(lastEx))}catch{}renderBanner();$('#acMsg').textContent=`Downloaded ACCOUNT_DETAILS_ICICI_BANK.xlsx with ${rows.length-1} accounts (new ones at the bottom).`}
+ catch(err){if(err.code!=='declined')$('#acMsg').textContent='Download failed ('+(err.code||err.message)+').'}
+}
+$('#acExport').addEventListener('click',exportAccounts);
+document.querySelectorAll('.acbDl').forEach(b=>b.addEventListener('click',exportAccounts));
+
+// ---------- settings ----------
+const ST=[['#stDebit','debitAcc'],['#stMobile','mobile'],['#stProd','prodCode'],['#stMode','mode'],['#stIcic','icicMode'],['#stNarr','narr'],['#stTCo','tallyCo'],['#stTBank','tallyBank']];
+function renderSettings(){ST.forEach(([s,k])=>{const el=$(s);if(document.activeElement!==el)el.value=S.cfg[k]||'';el.disabled=!S.admin});$('#stSave').disabled=!S.admin;}
+$('#stSave').addEventListener('click',async()=>{
+ const c={};ST.forEach(([s,k])=>c[k]=/^tally/.test(k)?clean($(s).value):clean($(s).value).toUpperCase());c.debitAcc=digits(c.debitAcc);c.mobile=digits(c.mobile);
+ if(!okAcct(c.debitAcc)){$('#stMsg').textContent='Debit account looks wrong.';return}
+ try{await S.db.doc('settings/main').set(c);$('#stMsg').textContent='Saved.'}catch(err){$('#stMsg').textContent='Not saved ('+(err.code||err.message)+').'}
+});
+
+// ---------- tabs ----------
+const TABS=['make','history','accounts','settings'];
+function setTab(t){document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));TABS.forEach(s=>$('#'+s).classList.toggle('hidden',s!==t));if(location.hash.slice(1)!==t)history.replaceState(null,'','#'+t)}
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(b)setTab(b.dataset.t)});
+if(TABS.includes(location.hash.slice(1)))setTab(location.hash.slice(1));
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TABS.includes(h))setTab(h)});
+
+let rT=0;const later=()=>{clearTimeout(rT);rT=setTimeout(()=>{renderBanner();renderHistory();renderTally();renderAccounts();renderSettings();[...tb.rows].forEach((r,j)=>{const c=r.querySelector('.ck');if(c&&S.lines[j])c.innerHTML=tags(lineChecks(S.lines[j],S.lines))});totals()},60)};
+function names(){}
+
+// ---------- data in Firebase (shop login) ----------
+const KEYBK='mfpay.lastBackup',COL={parties:'pay_parties',batches:'pay_batches',settings:'pay_settings'};
+let fs=null,FV=null,GEMKEY='',GEMMODEL='gemini-flash-latest',unsubs=[];
+const store={get parties(){return Object.fromEntries(S.parties)},get batches(){return Object.fromEntries(S.batches)},get cfg(){return S.cfg}};
+const ref=path=>{const [t,id]=path.split('/');if(!COL[t])throw new Error('unknown '+t);return fs.collection(COL[t]).doc(id)};
+const plain=o=>JSON.parse(JSON.stringify(o));
+S.db={doc:path=>{const [t,id]=path.split('/');const d0=ref(path);return{
+ set:async d=>{await d0.set(plain(d))},
+ update:async d=>{const old=t==='batches'?S.batches.get(id):t==='parties'?S.parties.get(id):S.cfg;
+  if(!old){const x=new Error('missing');x.code='invalid_argument';throw x}
+  if(t==='batches'&&old.uploadedAt&&('lines' in d||'total' in d)){const x=new Error('This list is already uploaded to ICICI.');x.code='not allowed';throw x}
+  const n={};for(const [k,v] of Object.entries(d))n[k]=v===null?FV.delete():plain(v);await d0.update(n)},
+ delete:async()=>{if(t==='batches'&&S.batches.get(id)?.uploadedAt){const x=new Error('An uploaded list cannot be deleted');x.code='not allowed';throw x}await d0.delete()}}}};
+S.me='shop';S.names={shop:'Shop'};S.write=true;S.admin=true;
+function applyStore(){later();renderBackup()}
+function listen(){
+ unsubs.forEach(u=>u());unsubs=[];const ready={};
+ const err=e=>status(e&&e.code==='permission-denied'?'This login is not allowed to see payments. Add its email to the payments part of the Firestore rules.':'Could not load data ('+((e&&e.code)||'error')+').');
+ const done=n=>{ready[n]=1;if(ready.p&&ready.b&&ready.s)status(S.parties.size?'':'No accounts yet. Go to Settings and load the accounts import file.')};
+ unsubs.push(fs.collection(COL.parties).onSnapshot(s=>{S.parties=new Map(s.docs.map(d=>[d.id,d.data()]));done('p');applyStore()},err));
+ unsubs.push(fs.collection(COL.batches).onSnapshot(s=>{S.batches=new Map(s.docs.map(d=>[d.id,d.data()]));done('b');applyStore()},err));
+ unsubs.push(fs.collection(COL.settings).onSnapshot(s=>{const m=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));S.cfg={...DEF,...(m.main||{})};GEMKEY=m.gemini?.key||'';GEMMODEL=m.gemini?.model||'gemini-flash-latest';done('s');applyStore();renderKey()},err));
+}
+async function importData(o){
+ const P=Object.entries(o.parties||{}),B=Object.entries(o.batches||{});let n=0;
+ const jobs=[...P.map(([k,p])=>[COL.parties,k,p]),...B.map(([k,b])=>[COL.batches,k,b])];
+ for(let i=0;i<jobs.length;i+=400){const wb=fs.batch();for(const [c,k,v] of jobs.slice(i,i+400))wb.set(fs.collection(c).doc(k),plain(v),{merge:true});await wb.commit();n+=Math.min(400,jobs.length-i);$('#bkMsg').textContent='Saving… '+n+' of '+jobs.length}
+ if(o.cfg&&Object.keys(o.cfg).length)await fs.collection(COL.settings).doc('main').set(plain(o.cfg),{merge:true});
+ return [P.length,B.length];
+}
+S.dl={save:async({filename,data})=>{const blob=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return{status:'saved'}}};
+
+// ---------- backup ----------
+function renderBackup(){
+ let last=0;try{last=+localStorage.getItem(KEYBK)||0}catch{}
+ $('#bkInfo').textContent=last?'Last backup: '+new Date(last).toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'No backup downloaded yet.';
+ const old=Date.now()-last>7*864e5&&S.batches.size>0;$('#bkBanner').classList.toggle('hidden',!old);
+}
+async function backup(){
+ const name='MF DHOTHIS payments backup '+toDMY(today()).replace(/-/g,'.')+'.json';
+ await S.dl.save({filename:name,data:new Blob([JSON.stringify({app:'mf-dhothis-payments',version:1,savedAt:new Date().toISOString(),data:store},null,1)],{type:'application/json'})});
+ try{localStorage.setItem(KEYBK,String(Date.now()))}catch{}renderBackup();$('#bkMsg').textContent='Saved '+name+'. Keep it in a safe folder or pen drive.';
+}
+$('#bkSave').addEventListener('click',backup);$('#bkBannerBtn').addEventListener('click',backup);
+$('#bkFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{const o=JSON.parse(await f.text());if(o?.app!=='mf-dhothis-payments'||!o.data?.parties)throw new Error('not a backup of this app');
+  const [p,bt]=await importData(o.data);$('#bkMsg').textContent=`Loaded ${p} accounts and ${bt} lists from ${f.name}.`}
+ catch(err){$('#bkMsg').textContent='Could not load: '+(err.code||err.message)}});
+
+// ---------- photo reading with your own Gemini API key (kept in Firebase) ----------
+const getKey=()=>GEMKEY;
+function renderKey(){const k=getKey();$('#apiInfo').textContent=k?'Key saved (…'+k.slice(-4)+'). Model: '+GEMMODEL+'.':'No key yet: photo reading is off. You can still type parties in.';}
+$('#apiSave').addEventListener('click',async()=>{const k=clean($('#apiKey').value);if(!/^AIza[\w-]{20,}$/.test(k)){$('#apiMsg').textContent='That does not look like a Gemini API key (it starts with AIza).';return}
+ try{await fs.collection(COL.settings).doc('gemini').set({key:k,model:GEMMODEL,savedAt:Date.now()});$('#apiKey').value='';$('#apiMsg').textContent='Saved.'}catch(err){$('#apiMsg').textContent='Not saved ('+(err.code||err.message)+').'}});
+$('#apiDel').addEventListener('click',async()=>{try{await fs.collection(COL.settings).doc('gemini').delete();$('#apiMsg').textContent='Removed.'}catch(err){$('#apiMsg').textContent='Not removed ('+(err.code||err.message)+').'}});
+async function toB64(file){
+ const img=await createImageBitmap(file);const m=1800,sc=Math.min(1,m/Math.max(img.width,img.height));
+ const c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+ const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));const buf=new Uint8Array(await blob.arrayBuffer());let s='';for(let i=0;i<buf.length;i+=32768)s+=String.fromCharCode(...buf.subarray(i,i+32768));return btoa(s);
+}
+const cancelled=()=>{const x=new Error('cancelled');x.code='cancelled';return x};
+SAMPLE={json:async(prompt,{images,signal}={})=>{
+ const key=getKey();if(!key){const x=new Error('no key');x.code='no_key';throw x}
+ const image=await toB64(images[0]);if(signal?.aborted)throw cancelled();
+ let r;try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(GEMMODEL)+':generateContent',{method:'POST',signal,headers:{'x-goog-api-key':key,'content-type':'application/json'},
+  body:JSON.stringify({contents:[{role:'user',parts:[{inline_data:{mime_type:'image/jpeg',data:image}},{text:prompt+'\n\nReply with only the JSON, no other text.'}]}],generationConfig:{responseMimeType:'application/json'}})})}
+ catch(e){if(signal?.aborted)throw cancelled();const x=new Error('No internet?');x.code='offline';throw x}
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok){const msg=j?.error?.message||r.statusText;const x=new Error(msg);x.code=(r.status===400&&/api key/i.test(msg))||r.status===401||r.status===403?'bad_key':r.status===429?'rate_limited':'upstream_error';throw x}
+ const text=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');const m=text.match(/\{[\s\S]*\}/);
+ if(!m){const x=new Error('no json');x.code='invalid_json';throw x}
+ try{return JSON.parse(m[0])}catch{const x=new Error('bad json');x.code='invalid_json';throw x}
+}};
+
+renderMake();renderHistory();renderAccounts();renderSettings();
+const boot=()=>{
+ const cfg=window.FIREBASE_CONFIG;
+ if(!cfg||!cfg.apiKey||/PASTE/.test(cfg.apiKey)){status('Setup needed: put the payments project settings in firebase-config-payments.js (see SETUP-payments.md).');return}
+ if(!firebase.apps.length)firebase.initializeApp(cfg);
+ fs=firebase.firestore();FV=firebase.firestore.FieldValue;const auth=firebase.auth();
+ $('#lForm').addEventListener('submit',async e=>{e.preventDefault();$('#lMsg').textContent='Signing in…';
+  try{await auth.signInWithEmailAndPassword(clean($('#lEmail').value),$('#lPass').value);$('#lPass').value='';$('#lMsg').textContent=''}
+  catch(err){const c=err.code||'';$('#lMsg').textContent=/invalid|wrong-password|user-not-found/.test(c)?'Email or password is wrong.':/network/.test(c)?'No internet. Check the connection and try again.':/too-many/.test(c)?'Too many tries. Wait a few minutes.':'Could not sign in ('+c+').'}});
+ $('#signOut').addEventListener('click',()=>auth.signOut());
+ auth.onAuthStateChanged(u=>{const on=!!u;$('#loginBox').hidden=on;$('#app').hidden=!on;$('#mainNav').hidden=!on;$('#signOut').hidden=!on;
+  if(on){status('Loading…');listen()}else{unsubs.forEach(x=>x());unsubs=[];S.parties=new Map();S.batches=new Map();GEMKEY='';status('')}});
+};
+if(document.readyState==='loading')addEventListener('DOMContentLoaded',boot);else boot();
+}
+</script>
+</body>
+</html>
