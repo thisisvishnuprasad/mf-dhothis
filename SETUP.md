@@ -42,3 +42,14 @@ Every phone that signs in sees the same stock, kept in your own free Google Fire
 Those labels open the Claude page with the phone camera. Inside this website's **Scan QR label** they still
 work, as long as the item has the same number here: enter your items in the same order as in the Claude app
 (CP 12 DHOTHI first, so it gets No. 0001). Reprint them from this website for phone-camera scanning.
+
+## Defective stock
+
+- **Mark pieces defective:** open the item in **Sell**, tap **Defective**, type the count and pick the defect.
+  They leave sale stock and wait in the **Defective** tab.
+- **Customer brings back a faulty piece:** use **Customer return** and tick *These pieces are defective*.
+- **Defective tab:** for each item choose **Return to supplier**, **Repaired, back to stock**,
+  **Sell as second** (a sale at the lower rate) or **Write off**. Each line shows the Tally entry to make.
+- The Excel download has a **Defective** sheet, and the Stock sheet shows defective, returned and written-off pieces.
+- **One-time setup:** in Firebase, **Firestore Database > Rules**, change the list to
+  `["items", "buys", "sales", "defects"]` and press **Publish**. Until then the rest of the app works as before.

@@ -46,6 +46,7 @@ nav button[aria-selected=true]{background:var(--teal);color:#fff}
 <button role="tab" data-tab="sell" aria-selected="true">Sell</button>
 <button role="tab" data-tab="buy" aria-selected="false">Purchase</button>
 <button role="tab" data-tab="stock" aria-selected="false">Stock</button>
+<button role="tab" data-tab="defect" aria-selected="false">Defective</button>
 <button role="tab" data-tab="report" aria-selected="false">Report</button>
 <button role="tab" data-tab="excel" aria-selected="false">Excel</button>
 </nav>
@@ -100,11 +101,16 @@ section[hidden]{display:none}
 .sugg li:hover,.sugg li[aria-selected=true]{background:color-mix(in srgb,var(--teal) 12%,transparent)}
 .sugg li span{color:var(--mute);font-size:14px;white-space:nowrap}
 .sugg mark{background:none;color:var(--teal);font-weight:700}
-.mode{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:14px;padding:4px;border-radius:16px;background:var(--line)}
+.mode{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:14px;padding:4px;border-radius:16px;background:var(--line)}
 .mode button{background:transparent;color:var(--ink);min-height:44px}
 .mode button[aria-pressed=true]{background:var(--teal);color:#fff}
 .mode button.r[aria-pressed=true]{background:var(--claret)}
 .tag.low{background:var(--claret);color:#fff}
+.tag.def{background:#c9a44a;color:#1b1b1b}
+.dacts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.dacts button{min-height:40px;padding:6px 8px;font-size:14px}
+.chk{display:flex;gap:8px;align-items:center;font-weight:500;color:var(--ink)}
+.chk input{width:auto;min-height:0}
 #login{max-width:460px;margin:18px auto}
 body.out .top,body.out .hello,body.out .title,body.out #app,body.out #who{display:none}
 body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{display:none}
@@ -222,7 +228,7 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 
 <div class="card" id="sellCard" hidden>
 <div class="lot" id="sellItem"></div>
-<div class="mode"><button type="button" id="mSale" aria-pressed="true">Sale</button><button type="button" class="r" id="mRet" aria-pressed="false">Customer return</button></div>
+<div class="mode"><button type="button" id="mSale" aria-pressed="true">Sale</button><button type="button" class="r" id="mRet" aria-pressed="false">Customer return</button><button type="button" class="r" id="mDef" aria-pressed="false">Defective</button></div>
 <button type="button" class="ghost" id="mBuy" style="width:100%;margin:8px 0">+ Add new stock of this item (supplier, quantity, rate)</button>
 <form id="sellForm" class="grid" style="margin-top:14px">
 <div><label for="sQty" id="sQtyL">Quantity selling (scan once, type the count)</label><input id="sQty" type="number" min="1" step="1" inputmode="numeric" required></div>
@@ -231,8 +237,18 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 <div><label for="sFirm">Firm</label><select id="sFirm" required><option value="MF">MF Dhothis</option><option value="MANJU">Manju Fabrics</option></select></div>
 <div><label for="sDate">Date</label><input id="sDate" type="date" required></div>
 <div><label for="sBill">Bill no. (optional)</label><input id="sBill" autocomplete="off"></div>
+<div class="full" id="sDefRow" hidden><label class="chk"><input type="checkbox" id="sDefChk"> These pieces are defective (keep them out of sale stock)</label>
+<div id="sDefWhy" hidden style="margin-top:8px"><label for="sReason">Defect</label><select id="sReason"></select></div></div>
 <div class="full" id="sTotal" style="font-weight:600"></div>
 <div class="full"><button type="submit" id="sSave" style="width:100%">Save sale</button></div>
+</form>
+<form id="defForm" class="grid" style="margin-top:14px" hidden>
+<p class="full meta" style="margin:0">Moves pieces out of sale stock into <b>Defective</b>. From the Defective tab you can then return them to the supplier, mark them repaired, sell them as seconds or write them off.</p>
+<div><label for="dQty">Defective pieces</label><input id="dQty" type="number" min="1" step="1" inputmode="numeric" required></div>
+<div><label for="dReason">Defect</label><select id="dReason" required></select></div>
+<div class="full"><label for="dNote">Note (optional, e.g. which job weaver)</label><input id="dNote" autocomplete="off"></div>
+<div><label for="dDate">Date</label><input id="dDate" type="date" required></div>
+<div class="full"><button type="submit" class="red" style="width:100%">Move to defective</button></div>
 </form>
 <div id="sellMsg"></div>
 </div>
@@ -267,6 +283,17 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 <div class="card" id="itemDetail" hidden></div>
 </section>
 
+<section data-panel="defect" hidden>
+<h2 class="big">Defective stock</h2>
+<p class="meta">Pieces kept apart from sale stock. Pick what happens to each lot. Each choice also tells you the matching Tally entry.</p>
+<div id="defWarn"></div><div id="defOk"></div>
+<div class="sum" id="defSum"></div>
+<ul class="list" id="defList"></ul>
+<div class="card" id="defAct" hidden></div>
+<h3 style="font-size:20px;margin-top:22px">History</h3>
+<ul class="list" id="defHist"></ul>
+</section>
+
 <section data-panel="report" hidden>
 <h2 class="big">Sales report</h2>
 <div class="row" style="margin-top:12px">
@@ -287,7 +314,7 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 
 <section data-panel="excel" hidden>
 <h2 class="big">Download Excel</h2>
-<p>One workbook with three sheets: <b>Purchases</b> (every purchase with supplier, rate and the QR labels printed), <b>Sales</b> (every sale and return with customer and rate) and <b>Stock</b> (one row per QR code: pieces sold, sales amount, labels printed, pieces left in each item and their value at average purchase rate).</p>
+<p>One workbook with four sheets: <b>Purchases</b> (every purchase with supplier, rate and the QR labels printed), <b>Sales</b> (every sale and return with customer and rate, seconds marked), <b>Stock</b> (one row per QR code: pieces sold, sales amount, labels printed, good and defective pieces left and their value at average purchase rate) and <b>Defective</b> (every defect, repair, supplier return, second sale and write-off, with the Tally entry to make).</p>
 <div class="sum" id="xlSum"></div>
 <button id="xlBtn" style="width:100%">Download MF DHOTHIS stock.xlsx</button>
 <div id="xlMsg"></div>
@@ -323,9 +350,15 @@ const norm = s => String(s||"").trim().replace(/\s+/g," ").toUpperCase();
 const msg = (el, text, ok) => { el.innerHTML = '<div class="msg '+(ok?"ok":"bad")+'"></div>'; el.firstChild.textContent = text; };
 const smallBtn = 'style="min-height:34px;padding:4px 10px;font-size:14px;margin-top:4px"';
 
-let db = null, items = [], buys = [], sales = [], current = null, pending = null, mode = "sale";
-const ready = {items:false, buys:false, sales:false};
-const allReady = () => ready.items && ready.buys && ready.sales;
+let db = null, items = [], buys = [], sales = [], defects = [], defErr = "", current = null, pending = null, mode = "sale";
+const ready = {items:false, buys:false, sales:false, defects:false};
+const allReady = () => ready.items && ready.buys && ready.sales && ready.defects;
+
+/* defective stock */
+const REASONS = ["Weaving fault","Stain","Hole or tear","Colour bleed","Border / zari fault","Size or fold fault","Other"];
+const DEFNAME = {mark:"Moved to defective", custdef:"Defective customer return", repair:"Repaired, back to stock", supret:"Returned to supplier", second:"Sold as second", writeoff:"Written off"};
+const TALLY = {mark:"Stock Journal: main godown to Damaged godown", custdef:"Credit Note (rejection in) into Damaged godown", repair:"Stock Journal: Damaged godown back to main godown", supret:"Debit Note (rejection out) to the supplier", second:"Sales invoice from Damaged godown at the seconds rate", writeoff:"Stock Journal: Damaged godown to scrap / write-off"};
+const reasonOpts = () => REASONS.map(r => '<option>'+esc(r)+'</option>').join("");
 
 /* type-ahead suggestions: any case, any part of the name, spaces ignored */
 const squash = s => String(s||"").toLowerCase().replace(/\s+/g,"");
@@ -363,7 +396,9 @@ const show = t => {
   document.querySelectorAll("section[data-panel]").forEach(s => s.hidden = s.dataset.panel!==t);
 };
 document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => show(b.dataset.tab)));
-$("#sDate").value = today(); $("#bDate").value = today();
+$("#sDate").value = today(); $("#bDate").value = today(); $("#dDate").value = today();
+$("#sReason").innerHTML = reasonOpts(); $("#dReason").innerHTML = reasonOpts();
+$("#sDefChk").addEventListener("change", () => { $("#sDefWhy").hidden = !$("#sDefChk").checked; });
 try { const f = localStorage.getItem("mf.firm"); if (f) $("#sFirm").value = f; } catch {}
 
 /* derived */
@@ -371,7 +406,16 @@ const itemById = id => items.find(i => i.id===id);
 const itemByName = n => items.find(i => norm(i.name)===norm(n));
 const boughtOf = id => buys.filter(b => b.itemId===id).reduce((a,b)=>a+Number(b.qty||0),0);
 const soldOf = id => sales.filter(s => s.itemId===id).reduce((a,s)=>a+Number(s.qty||0),0);
-const leftOf = id => boughtOf(id) - soldOf(id);
+const dsum = (id, t) => defects.filter(d => d.itemId===id && d.type===t).reduce((a,d)=>a+Number(d.qty||0),0);
+const custDefOf = id => sales.filter(s => s.itemId===id && s.defect && Number(s.qty)<0).reduce((a,s)=>a-Number(s.qty||0),0);
+const secondsOf = id => sales.filter(s => s.itemId===id && s.second).reduce((a,s)=>a+Number(s.qty||0),0);
+/* pieces sitting in defective stock */
+const defOf = id => dsum(id,"mark") + custDefOf(id) - dsum(id,"repair") - dsum(id,"supret") - dsum(id,"writeoff") - secondsOf(id);
+/* pieces that left the shop without a sale: sent back to the supplier or written off */
+const goneOf = id => dsum(id,"supret") + dsum(id,"writeoff");
+/* good pieces, ready to sell */
+const leftOf = id => boughtOf(id) - soldOf(id) - goneOf(id) - defOf(id);
+const saleTag = s => s.second ? '<span class="tag def">Second</span>' : s.defect ? '<span class="tag def">Defective return</span>' : Number(s.qty)<0 ? '<span class="tag low">Return</span>' : '';
 const avgOf = id => { const bs = buys.filter(b => b.itemId===id), q = bs.reduce((a,b)=>a+Number(b.qty||0),0); return q ? bs.reduce((a,b)=>a+Number(b.qty||0)*Number(b.rate||0),0)/q : 0; };
 const salesAmtOf = id => sales.filter(s => s.itemId===id).reduce((a,s)=>a+Number(s.qty||0)*Number(s.rate||0),0);
 const labelsOf = id => buys.filter(b => b.itemId===id).reduce((a,b)=>a+Number(b.labels||0),0) + Number((itemById(id)||{}).extraLabels||0);
@@ -385,7 +429,7 @@ const fillLists = () => {
 
 const renderAll = () => {
   if (!allReady()) return;
-  fillLists(); renderToday(); renderStock(); renderXlSum(); renderReport(); buyHint();
+  fillLists(); renderToday(); renderStock(); renderXlSum(); renderReport(); renderDefect(); buyHint();
   if (current && itemById(current.id)) openItem(current.id, true);
   if (pending) { const p = pending; pending = null; openFromCode(p); }
 };
@@ -476,13 +520,15 @@ const openItem = (id, quiet) => {
   const it = itemById(id);
   if (!it) { msg($("#scanMsg"), "Item not found. Check the label, or add it in Purchase first.", false); $("#sellCard").hidden = true; current = null; return; }
   current = it; const left = leftOf(id), last = buys.filter(b=>b.itemId===id).sort((a,b)=>(b.ts||0)-(a.ts||0))[0];
-  $("#sellItem").innerHTML = '<div><div class="code">No. '+esc(no(id))+(it.rack?' · Rack '+esc(it.rack):'')+'</div><h3>'+esc(it.name)+'</h3><div class="meta">Avg purchase rate '+esc(money(avgOf(id)))+(last?' · last bought from '+esc(last.supplier)+' on '+esc(last.date):'')+'</div></div><div class="left">'+esc(num(left))+'<small>in stock</small></div>';
+  $("#sellItem").innerHTML = '<div><div class="code">No. '+esc(no(id))+(it.rack?' · Rack '+esc(it.rack):'')+'</div><h3>'+esc(it.name)+'</h3><div class="meta">Avg purchase rate '+esc(money(avgOf(id)))+(last?' · last bought from '+esc(last.supplier)+' on '+esc(last.date):'')+'</div>'+(defOf(id)>0?'<div class="meta">'+esc(num(defOf(id)))+' defective pieces kept apart</div>':'')+'</div><div class="left">'+esc(num(left))+'<small>in stock</small></div>';
   $("#sellCard").hidden = false;
-  if (!quiet) { setMode("sale"); $("#scanMsg").innerHTML = ""; $("#sellMsg").innerHTML = ""; $("#sQty").value = ""; delete $("#sRate").dataset.typed; $("#sRate").value = ""; suggestRate(); show("sell"); $("#sellCard").scrollIntoView({block:"start",behavior:"smooth"}); setTimeout(()=>$("#sQty").focus(), 300); }
+  if (!quiet) { setMode("sale"); $("#scanMsg").innerHTML = ""; $("#sellMsg").innerHTML = ""; $("#sQty").value = ""; $("#dQty").value = ""; $("#dNote").value = ""; delete $("#sRate").dataset.typed; $("#sRate").value = ""; suggestRate(); show("sell"); $("#sellCard").scrollIntoView({block:"start",behavior:"smooth"}); setTimeout(()=>$("#sQty").focus(), 300); }
 };
 const setMode = m => {
-  mode = m; const r = m === "ret";
-  $("#mSale").setAttribute("aria-pressed", !r); $("#mRet").setAttribute("aria-pressed", r);
+  mode = m; const r = m === "ret", d = m === "def";
+  $("#mSale").setAttribute("aria-pressed", m==="sale"); $("#mRet").setAttribute("aria-pressed", r); $("#mDef").setAttribute("aria-pressed", d);
+  $("#sellForm").hidden = d; $("#defForm").hidden = !d;
+  $("#sDefRow").hidden = !r; if (!r) { $("#sDefChk").checked = false; $("#sDefWhy").hidden = true; }
   $("#sQtyL").textContent = r ? "Pieces coming back" : "Quantity selling (scan once, type the count)";
   $("#sCustL").textContent = r ? "Returned by (customer)" : "Sold to (customer)";
   $("#sSave").textContent = r ? "Save return" : "Save sale";
@@ -491,11 +537,12 @@ const setMode = m => {
 };
 $("#mSale").addEventListener("click", () => setMode("sale"));
 $("#mRet").addEventListener("click", () => setMode("ret"));
+$("#mDef").addEventListener("click", () => { setMode("def"); setTimeout(()=>$("#dQty").focus(), 100); });
 $("#mBuy").addEventListener("click", () => { if (!current) return; show("buy"); $("#bItem").value = current.name; if (current.rack) $("#bRack").value = current.rack; buyHint(); $("#buyMsg").innerHTML = ""; $("#buyForm").scrollIntoView({block:"start",behavior:"smooth"}); setTimeout(()=>$("#bSup").focus(), 300); });
 const suggestRate = () => {
   if (!current) return;
   const cust = norm($("#sCust").value);
-  const same = sales.filter(s => s.itemId===current.id && !s.ret).sort((a,b)=>(b.ts||0)-(a.ts||0));
+  const same = sales.filter(s => s.itemId===current.id && !s.ret && !s.second).sort((a,b)=>(b.ts||0)-(a.ts||0));
   const hit = (cust && same.find(s => norm(s.customer)===cust)) || same[0];
   if (hit && !$("#sRate").dataset.typed) $("#sRate").value = hit.rate;
   updTotal();
@@ -554,14 +601,94 @@ $("#sellForm").addEventListener("submit", async e => {
   const ts = Date.now(), id = "s" + ts + Math.random().toString(36).slice(2,6);
   /* a return is saved as a sale with minus pieces, so stock and reports net it out */
   const rec = {id, itemId: current.id, item: current.name, buyRate: Math.round(avgOf(current.id)*100)/100, qty: ret ? -qty : qty, rate, ret, customer: $("#sCust").value.trim(), date: $("#sDate").value, bill: $("#sBill").value.trim(), firm: $("#sFirm").value, ts};
+  const bad = ret && $("#sDefChk").checked; if (bad) { rec.defect = true; rec.reason = $("#sReason").value; }
   try { localStorage.setItem("mf.firm", rec.firm); } catch {}
   const btn = e.submitter; if (btn) btn.disabled = true;
   try { await db.doc("sales/"+id).set(rec);
-    msg($("#sellMsg"), ret ? "Return saved: " + qty + " × " + current.name + " back from " + rec.customer + " (refund " + money(qty*rate) + "). Added back to stock." : "Saved: " + qty + " × " + current.name + " to " + rec.customer + " (" + money(qty*rate) + ").", true);
-    $("#sQty").value = ""; $("#sBill").value = ""; delete $("#sRate").dataset.typed; updTotal();
+    msg($("#sellMsg"), bad ? "Defective return saved: " + qty + " × " + current.name + " from " + rec.customer + " (credit " + money(qty*rate) + "). Kept in Defective, not in sale stock." : ret ? "Return saved: " + qty + " × " + current.name + " back from " + rec.customer + " (refund " + money(qty*rate) + "). Added back to stock." : "Saved: " + qty + " × " + current.name + " to " + rec.customer + " (" + money(qty*rate) + ").", true);
+    $("#sQty").value = ""; $("#sBill").value = ""; $("#sDefChk").checked = false; $("#sDefWhy").hidden = true; delete $("#sRate").dataset.typed; updTotal();
   } catch(err) { msg($("#sellMsg"), "Not saved. Check your connection and try again.", false); }
   if (btn) btn.disabled = false;
 });
+
+const saveDef = async rec => { const ts = Date.now(), id = "d" + ts + Math.random().toString(36).slice(2,6); await db.doc("defects/"+id).set({...rec, id, ts}); };
+const rulesMsg = "Not saved: Firebase doesn't allow defective records yet. Add \"defects\" to the Firestore rules (see SETUP.md).";
+$("#defForm").addEventListener("submit", async e => {
+  e.preventDefault(); if (!db || !current) return;
+  const qty = parseInt($("#dQty").value,10), left = leftOf(current.id);
+  if (!(qty>0)) return msg($("#sellMsg"), "Enter how many pieces are defective.", false);
+  if (qty > left) return msg($("#sellMsg"), "Only " + left + " good pieces of " + current.name + " in stock.", false);
+  const btn = e.submitter; if (btn) btn.disabled = true;
+  try { await saveDef({type:"mark", itemId: current.id, item: current.name, qty, reason: $("#dReason").value, note: $("#dNote").value.trim(), date: $("#dDate").value, buyRate: Math.round(avgOf(current.id)*100)/100});
+    msg($("#sellMsg"), qty + " × " + current.name + " moved to Defective (" + $("#dReason").value + "). Open the Defective tab to return, repair, sell as second or write off.", true);
+    $("#dQty").value = ""; $("#dNote").value = "";
+  } catch(err) { msg($("#sellMsg"), err && err.code === "permission-denied" ? rulesMsg : "Not saved. Check your connection and try again.", false); }
+  if (btn) btn.disabled = false;
+});
+
+/* defective tab */
+const defEvents = () => [
+  ...defects.map(d => ({...d, path: "defects/"+d.id})),
+  ...sales.filter(s => s.second || (s.defect && Number(s.qty)<0)).map(s => ({...s, type: s.second ? "second" : "custdef", qty: Math.abs(Number(s.qty)), party: s.customer, path: "sales/"+s.id}))
+].sort((a,b)=>(b.ts||0)-(a.ts||0));
+const evLine = (d, withItem) => '<li><div><b>'+esc(withItem ? d.item : DEFNAME[d.type])+'</b>'+(withItem?'<span class="tag def">'+esc(DEFNAME[d.type])+'</span>':'')
+  + '<div class="meta">'+esc(d.date)+(d.reason?' · '+esc(d.reason):'')+(d.party?' · '+esc(d.party):'')+(d.bill?' · '+esc(d.bill):'')+(d.note?' · '+esc(d.note):'')+'</div><div class="meta">Tally: '+esc(TALLY[d.type])+'</div></div>'
+  + '<div class="num">'+esc(num(d.qty))+' pcs'+(d.rate&&(d.type==="second"||d.type==="supret"||d.type==="custdef")?'<div class="meta">× '+esc(money(d.rate))+'</div>':'')+'<div><button class="ghost" data-del="'+esc(d.path)+'" '+smallBtn+'>Delete</button></div></div></li>';
+const renderDefect = () => {
+  $("#defWarn").innerHTML = ""; if (defErr) msg($("#defWarn"), defErr, false);
+  const ev = defEvents();
+  const rows = items.map(i => ({...i, d: defOf(i.id)})).filter(i => i.d > 0).sort((a,b)=>b.d-a.d);
+  const pcs = rows.reduce((a,i)=>a+i.d,0), val = rows.reduce((a,i)=>a+i.d*avgOf(i.id),0);
+  const gone = items.reduce((a,i)=>a+goneOf(i.id)*avgOf(i.id),0);
+  $("#defSum").innerHTML = '<div><b>'+num(pcs)+'</b><span>defective pieces now</span></div><div><b>'+money(val)+'</b><span>their value at cost</span></div><div><b>'+money(gone)+'</b><span>returned or written off, at cost</span></div>';
+  $("#defList").innerHTML = rows.length ? rows.map(i => { const r = [...new Set(ev.filter(d=>d.itemId===i.id && (d.type==="mark"||d.type==="custdef")).map(d=>d.reason).filter(Boolean))].join(", ");
+    return '<li style="display:block"><div style="display:flex;justify-content:space-between;gap:10px"><div><b>'+esc(i.name)+'</b><span class="tag">No. '+esc(no(i.id))+'</span><div class="meta">'+(r?esc(r)+' · ':'')+'cost '+esc(money(avgOf(i.id)))+' each</div></div><div class="num" style="font-size:22px;color:var(--claret)">'+esc(num(i.d))+'<div class="meta" style="font-weight:400">defective</div></div></div>'
+    + '<div class="dacts"><button class="ghost" data-dact="supret" data-item="'+esc(i.id)+'">Return to supplier</button><button class="ghost" data-dact="repair" data-item="'+esc(i.id)+'">Repaired, back to stock</button><button class="ghost" data-dact="second" data-item="'+esc(i.id)+'">Sell as second</button><button class="ghost" data-dact="writeoff" data-item="'+esc(i.id)+'">Write off</button></div></li>'; }).join("")
+    : '<li><span class="meta">No defective pieces. To mark some, open an item in Sell and tap <b>Defective</b>.</span></li>';
+  $("#defHist").innerHTML = ev.length ? ev.slice(0,100).map(d => evLine(d, true)).join("") : '<li><span class="meta">Nothing yet.</span></li>';
+};
+$("#defList").addEventListener("click", e => { const b = e.target.closest("[data-dact]"); if (b) openDefAct(b.dataset.item, b.dataset.dact); });
+const openDefAct = (itemId, act) => {
+  const it = itemById(itemId); if (!it) return;
+  const max = defOf(itemId), lastBuy = buys.filter(b=>b.itemId===itemId && b.supplier!=="Opening stock").sort((a,b)=>(b.ts||0)-(a.ts||0))[0];
+  const f = (id, lab, inp, full) => '<div'+(full?' class="full"':'')+'><label for="'+id+'">'+lab+'</label>'+inp+'</div>';
+  let body = f("aQty", "Pieces (up to "+num(max)+")", '<input id="aQty" type="number" min="1" max="'+max+'" step="1" inputmode="numeric" value="'+max+'" required>');
+  if (act==="supret") body += f("aParty","Returned to (supplier or job weaver)",'<input id="aParty" list="supList" autocomplete="off" required value="'+esc(lastBuy?lastBuy.supplier:"")+'">',true)
+    + f("aRate","Rate (₹ per piece)",'<input id="aRate" type="number" min="0" step="0.01" inputmode="decimal" value="'+esc(Math.round(avgOf(itemId)*100)/100)+'" required>')
+    + f("aBill","Debit note no. (optional)",'<input id="aBill" autocomplete="off">');
+  if (act==="second") body += f("aParty","Sold to (customer)",'<input id="aParty" list="custList" autocomplete="off" required>',true)
+    + f("aRate","Seconds rate (₹ per piece)",'<input id="aRate" type="number" min="0" step="0.01" inputmode="decimal" required>')
+    + f("aFirm","Firm",'<select id="aFirm"><option value="MF">MF Dhothis</option><option value="MANJU">Manju Fabrics</option></select>')
+    + f("aBill","Bill no. (optional)",'<input id="aBill" autocomplete="off">');
+  body += f("aDate","Date",'<input id="aDate" type="date" required value="'+today()+'">');
+  if (act!=="second") body += f("aNote", act==="writeoff" ? "Why it can't be used (optional)" : "Note (optional)", '<input id="aNote" autocomplete="off">', true);
+  const d = $("#defAct"); d.hidden = false;
+  d.innerHTML = '<div class="code">No. '+esc(no(itemId))+'</div><h3 style="font-size:22px;font-weight:800">'+esc(it.name)+'</h3><p class="meta"><b>'+esc(DEFNAME[act])+'</b> · Tally: '+esc(TALLY[act])+'</p>'
+    + '<form id="aForm" class="grid" style="margin-top:12px">'+body+'<div class="full row"><button type="submit">Save</button><button type="button" class="ghost" id="aClose">Cancel</button></div></form><div id="aMsg"></div>';
+  try { const fm = localStorage.getItem("mf.firm"); if (fm && $("#aFirm")) $("#aFirm").value = fm; } catch {}
+  $("#aClose").addEventListener("click", () => { d.hidden = true; });
+  $("#aForm").addEventListener("submit", async e => {
+    e.preventDefault(); if (!db) return;
+    const qty = parseInt($("#aQty").value,10), now = defOf(itemId);
+    if (!(qty>0)) return msg($("#aMsg"), "Enter the number of pieces.", false);
+    if (qty > now) return msg($("#aMsg"), "Only " + now + " defective pieces of " + it.name + ".", false);
+    const btn = e.submitter; if (btn) btn.disabled = true;
+    const date = $("#aDate").value, buyRate = Math.round(avgOf(itemId)*100)/100;
+    try {
+      if (act==="second") {
+        const ts = Date.now(), id = "s" + ts + Math.random().toString(36).slice(2,6), firm = $("#aFirm").value;
+        try { localStorage.setItem("mf.firm", firm); } catch {}
+        await db.doc("sales/"+id).set({id, itemId, item: it.name, buyRate, qty, rate: Number($("#aRate").value), ret:false, second:true, customer: $("#aParty").value.trim(), date, bill: $("#aBill").value.trim(), firm, ts});
+      } else {
+        const rec = {type: act, itemId, item: it.name, qty, date, buyRate, note: $("#aNote").value.trim()};
+        if (act==="supret") { rec.party = $("#aParty").value.trim(); rec.rate = Number($("#aRate").value); rec.bill = $("#aBill").value.trim(); }
+        await saveDef(rec);
+      }
+      d.hidden = true; msg($("#defOk"), "Saved: " + qty + " × " + it.name + " · " + DEFNAME[act] + ". Tally: " + TALLY[act] + ".", true);
+    } catch(err) { if (btn) btn.disabled = false; msg($("#aMsg"), err && err.code === "permission-denied" ? rulesMsg : "Not saved. Check your connection and try again.", false); }
+  });
+  d.scrollIntoView({block:"start",behavior:"smooth"});
+};
 
 const armDelete = async (b, path) => {
   if (b.dataset.armed) { b.disabled = true; try { await db.doc(path).delete(); } catch(err) { b.disabled=false; b.textContent="Failed"; } }
@@ -570,7 +697,7 @@ const armDelete = async (b, path) => {
 
 const renderToday = () => {
   const t = today(), list = sales.filter(s => s.date===t).sort((a,b)=>(b.ts||0)-(a.ts||0));
-  $("#todaySales").innerHTML = list.length ? list.map(s => '<li><div><b>'+esc(s.item)+'</b>'+(s.qty<0?'<span class="tag low">Return</span>':'')+'<div class="meta">'+esc(s.customer)+(s.firm==="MANJU"?' · Manju Fabrics':'')+' · '+esc(num(Math.abs(s.qty)))+' × '+esc(money(s.rate))+'</div></div><div class="num">'+esc(money(s.qty*s.rate))+'<div><button class="ghost" data-del="sales/'+esc(s.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("")
+  $("#todaySales").innerHTML = list.length ? list.map(s => '<li><div><b>'+esc(s.item)+'</b>'+saleTag(s)+'<div class="meta">'+esc(s.customer)+(s.firm==="MANJU"?' · Manju Fabrics':'')+' · '+esc(num(Math.abs(s.qty)))+' × '+esc(money(s.rate))+'</div></div><div class="num">'+esc(money(s.qty*s.rate))+'<div><button class="ghost" data-del="sales/'+esc(s.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("")
     : '<li><span class="meta">No sales yet today.</span></li>';
 };
 
@@ -619,7 +746,7 @@ const renderStock = () => {
   const soldAll = sales.reduce((a,s)=>a+Number(s.qty||0),0), amtAll = sales.reduce((a,s)=>a+Number(s.qty||0)*Number(s.rate||0),0);
   $("#stockSum").innerHTML = '<div><b>'+num(live.reduce((a,i)=>a+i.left,0))+'</b><span>pieces in stock</span></div><div><b>'+money(live.reduce((a,i)=>a+i.left*avgOf(i.id),0))+'</b><span>stock value at cost</span></div><div><b>'+num(live.length)+'</b><span>items in stock</span></div>'
     + '<div><b>'+num(soldAll)+'</b><span>pieces sold</span></div><div><b>'+money(amtAll)+'</b><span>sales amount</span></div><div><b>'+num(items.length)+'</b><span>items with QR</span></div>';
-  $("#stockList").innerHTML = rows.length ? rows.map(i => '<li data-item="'+esc(i.id)+'" style="cursor:pointer"><div><b>'+esc(i.name)+'</b><span class="tag">No. '+esc(no(i.id))+'</span>'+'<div class="meta">'+(i.rack?'Rack '+esc(i.rack)+' · ':'')+'avg cost '+esc(money(avgOf(i.id)))+'</div><div class="meta">Sold <b>'+esc(num(soldOf(i.id)))+'</b> · sales <b>'+esc(money(salesAmtOf(i.id)))+'</b></div></div><div class="num" style="font-size:22px;color:var(--teal)">'+esc(num(i.left))+'<div class="meta" style="font-weight:400">in stock</div></div></li>').join("")
+  $("#stockList").innerHTML = rows.length ? rows.map(i => '<li data-item="'+esc(i.id)+'" style="cursor:pointer"><div><b>'+esc(i.name)+'</b><span class="tag">No. '+esc(no(i.id))+'</span>'+(defOf(i.id)>0?'<span class="tag def">'+esc(num(defOf(i.id)))+' defective</span>':'')+'<div class="meta">'+(i.rack?'Rack '+esc(i.rack)+' · ':'')+'avg cost '+esc(money(avgOf(i.id)))+'</div><div class="meta">Sold <b>'+esc(num(soldOf(i.id)))+'</b> · sales <b>'+esc(money(salesAmtOf(i.id)))+'</b></div></div><div class="num" style="font-size:22px;color:var(--teal)">'+esc(num(i.left))+'<div class="meta" style="font-weight:400">in stock</div></div></li>').join("")
     : '<li><span class="meta">'+(items.length?"Nothing matches.":"No items yet. Add a purchase first.")+'</span></li>';
 };
 $("#q").addEventListener("input", renderStock); $("#showEmpty").addEventListener("change", renderStock);
@@ -629,10 +756,12 @@ const openDetail = itemId => {
   const bs = buys.filter(b=>b.itemId===it.id).sort((a,b)=>(b.ts||0)-(a.ts||0)), ss = sales.filter(s=>s.itemId===it.id).sort((a,b)=>(b.ts||0)-(a.ts||0));
   const d = $("#itemDetail"); d.hidden = false;
   d.innerHTML = labelHtml(it, 1)
-    + '<div class="row" style="margin-top:12px"><button id="dSell">Sell or return this item</button>'+(bs.length||ss.length?'':'<button class="ghost" data-del="items/'+esc(it.id)+'">Delete item</button>')+'</div>'
-    + '<div class="sum" style="margin-top:14px"><div><b>'+esc(num(boughtOf(it.id)))+'</b><span>bought</span></div><div><b>'+esc(num(soldOf(it.id)))+'</b><span>sold</span></div><div><b>'+esc(money(salesAmtOf(it.id)))+'</b><span>sales amount</span></div></div>'
+    + '<div class="row" style="margin-top:12px"><button id="dSell">Sell or return this item</button>'+(bs.length||ss.length||defects.some(x=>x.itemId===it.id)?'':'<button class="ghost" data-del="items/'+esc(it.id)+'">Delete item</button>')+'</div>'
+    + '<div class="sum" style="margin-top:14px"><div><b>'+esc(num(boughtOf(it.id)))+'</b><span>bought</span></div><div><b>'+esc(num(soldOf(it.id)))+'</b><span>sold</span></div><div><b>'+esc(num(defOf(it.id)))+'</b><span>defective now</span></div></div>'
     + '<h3 style="font-size:18px;margin-top:18px">Purchases</h3><ul class="list">' + (bs.length ? bs.map(b=>'<li><div><b>'+esc(b.supplier)+'</b><div class="meta">'+esc(b.date)+(b.bill?' · bill '+esc(b.bill):'')+'</div></div><div class="num">'+esc(num(b.qty))+' × '+esc(money(b.rate))+'<div><button class="ghost" data-del="buys/'+esc(b.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("") : '<li><span class="meta">None.</span></li>') + '</ul>'
-    + '<h3 style="font-size:18px;margin-top:18px">Sales</h3><ul class="list">' + (ss.length ? ss.map(s=>'<li><div><b>'+esc(s.customer)+'</b>'+(s.qty<0?'<span class="tag low">Return</span>':'')+'<div class="meta">'+esc(s.date)+(s.bill?' · bill '+esc(s.bill):'')+'</div></div><div class="num">'+esc(num(s.qty))+' × '+esc(money(s.rate))+'<div><button class="ghost" data-del="sales/'+esc(s.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("") : '<li><span class="meta">None yet.</span></li>') + '</ul>';
+    + '<h3 style="font-size:18px;margin-top:18px">Sales</h3><ul class="list">' + (ss.length ? ss.map(s=>'<li><div><b>'+esc(s.customer)+'</b>'+saleTag(s)+'<div class="meta">'+esc(s.date)+(s.bill?' · bill '+esc(s.bill):'')+'</div></div><div class="num">'+esc(num(s.qty))+' × '+esc(money(s.rate))+'<div><button class="ghost" data-del="sales/'+esc(s.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("") : '<li><span class="meta">None yet.</span></li>') + '</ul>';
+  const dv = defEvents().filter(x => x.itemId===it.id);
+  if (dv.length) d.insertAdjacentHTML("beforeend", '<h3 style="font-size:18px;margin-top:18px">Defective</h3><ul class="list">' + dv.map(x => evLine(x, false)).join("") + '</ul>');
   bindPdf(it, null);
   $("#dSell").addEventListener("click", () => openItem(it.id));
   d.scrollIntoView({block:"start",behavior:"smooth"});
@@ -644,13 +773,15 @@ const renderXlSum = () => {
 };
 $("#xlBtn").addEventListener("click", async () => {
   const P = [...buys].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).map(b => ({"Date":b.date,"Item no":Number(no(b.itemId)),"Item":b.item,"Supplier":b.supplier,"Bill no":b.bill||"","Qty":Number(b.qty),"Purchase rate":Number(b.rate),"Amount":Number(b.qty)*Number(b.rate),"QR labels printed":Number(b.labels||0)}));
-  const S = [...sales].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).map(s => ({"Date":s.date,"Type":Number(s.qty)<0?"Return":"Sale","Item no":Number(no(s.itemId)),"Item":s.item,"Customer":s.customer,"Firm":s.firm==="MANJU"?"Manju Fabrics":"MF Dhothis","Bill no":s.bill||"","Qty":Number(s.qty),"Rate":Number(s.rate),"Amount":Number(s.qty)*Number(s.rate)}));
-  const T = [...items].sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(i => { const av = Math.round(avgOf(i.id)*100)/100, lf = leftOf(i.id); return {"Item no":Number(no(i.id)),"Item":i.name,"Rack":i.rack||"","Purchased":boughtOf(i.id),"Sold":soldOf(i.id),"Left":lf,"Avg purchase rate":av,"Stock value":Math.round(lf*av*100)/100,"Sales amount":Math.round(salesAmtOf(i.id)*100)/100,"QR labels printed":labelsOf(i.id)}; });
+  const S = [...sales].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).map(s => ({"Date":s.date,"Type":s.second?"Second":s.defect?"Defective return":Number(s.qty)<0?"Return":"Sale","Item no":Number(no(s.itemId)),"Item":s.item,"Customer":s.customer,"Firm":s.firm==="MANJU"?"Manju Fabrics":"MF Dhothis","Bill no":s.bill||"","Qty":Number(s.qty),"Rate":Number(s.rate),"Amount":Number(s.qty)*Number(s.rate)}));
+  const T = [...items].sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(i => { const av = Math.round(avgOf(i.id)*100)/100, lf = leftOf(i.id); return {"Item no":Number(no(i.id)),"Item":i.name,"Rack":i.rack||"","Purchased":boughtOf(i.id),"Sold":soldOf(i.id),"Returned to supplier":dsum(i.id,"supret"),"Written off":dsum(i.id,"writeoff"),"Defective":defOf(i.id),"Left":lf,"Avg purchase rate":av,"Stock value":Math.round(lf*av*100)/100,"Sales amount":Math.round(salesAmtOf(i.id)*100)/100,"QR labels printed":labelsOf(i.id)}; });
   const wb = XLSX.utils.book_new();
   const add = (rows, name, heads) => { const ws = XLSX.utils.json_to_sheet(rows, {header: heads}); ws["!cols"] = heads.map(h => ({wch: Math.min(40, Math.max(10, h.length+2, ...rows.map(r=>String(r[h]??"").length+2)))})); XLSX.utils.book_append_sheet(wb, ws, name); };
   add(P, "Purchases", ["Date","Item no","Item","Supplier","Bill no","Qty","Purchase rate","Amount","QR labels printed"]);
   add(S, "Sales", ["Date","Type","Item no","Item","Customer","Firm","Bill no","Qty","Rate","Amount"]);
-  add(T, "Stock", ["Item no","Item","Rack","Purchased","Sold","Left","Avg purchase rate","Stock value","Sales amount","QR labels printed"]);
+  const D = defEvents().slice().reverse().map(d => ({"Date":d.date,"Action":DEFNAME[d.type],"Item no":Number(no(d.itemId)),"Item":d.item,"Qty":Number(d.qty),"Defect":d.reason||"","Party":d.party||"","Rate":d.rate!=null&&d.rate!==""?Number(d.rate):"","Cost value":Math.round(Number(d.qty)*Number(d.buyRate||avgOf(d.itemId))*100)/100,"Bill / note no":d.bill||"","Note":d.note||"","Tally entry":TALLY[d.type]}));
+  add(T, "Stock", ["Item no","Item","Rack","Purchased","Sold","Returned to supplier","Written off","Defective","Left","Avg purchase rate","Stock value","Sales amount","QR labels printed"]);
+  add(D, "Defective", ["Date","Action","Item no","Item","Qty","Defect","Party","Rate","Cost value","Bill / note no","Note","Tally entry"]);
   const buf = XLSX.write(wb, {bookType:"xlsx", type:"array"});
   try { await dl.save({filename:"MF DHOTHIS stock " + today() + ".xlsx", data: new Blob([buf])}); msg($("#xlMsg"), "Excel saved.", true); }
   catch(e) { msg($("#xlMsg"), "Couldn't save: " + (e.message||e.code||e), false); }
@@ -694,7 +825,7 @@ $("#rXl").addEventListener("click", async () => {
   const r = reportData(), wb = XLSX.utils.book_new();
   const sheet = (name, head, list) => { const rows = list.map(g => ({[head]:g.k, "Bills":g.n, "Pcs":g.pcs, "Amount":Math.round(g.amt*100)/100, })); const ws = XLSX.utils.json_to_sheet(rows, {header:[head,"Bills","Pcs","Amount"]}); ws["!cols"] = [{wch:32},{wch:8},{wch:8},{wch:12}]; XLSX.utils.book_append_sheet(wb, ws, name); };
   sheet("By customer", "Customer", r.cust); sheet("By item", "Item", r.item); sheet("By day", "Date", r.day);
-  const ws = XLSX.utils.json_to_sheet(r.rows.slice().sort((a,b)=>(a.date||"").localeCompare(b.date||"")).map(s => ({"Date":s.date,"Type":Number(s.qty)<0?"Return":"Sale","Customer":s.customer,"Item":s.item,"Bill no":s.bill||"","Qty":Number(s.qty),"Rate":Number(s.rate),"Amount":Number(s.qty)*Number(s.rate)})));
+  const ws = XLSX.utils.json_to_sheet(r.rows.slice().sort((a,b)=>(a.date||"").localeCompare(b.date||"")).map(s => ({"Date":s.date,"Type":s.second?"Second":s.defect?"Defective return":Number(s.qty)<0?"Return":"Sale","Customer":s.customer,"Item":s.item,"Bill no":s.bill||"","Qty":Number(s.qty),"Rate":Number(s.rate),"Amount":Number(s.qty)*Number(s.rate)})));
   XLSX.utils.book_append_sheet(wb, ws, "All sales");
   try { await dl.save({filename: "MF DHOTHIS sales report " + r.label.replace(/[^\w -]/g,"") + ".xlsx", data: new Blob([XLSX.write(wb, {bookType:"xlsx", type:"array"})])}); msg($("#rMsg"), "Report saved.", true); }
   catch(e) { msg($("#rMsg"), "Couldn't save: " + (e.message||e.code||e), false); }
@@ -786,13 +917,16 @@ if (!cfg || !cfg.apiKey || /PASTE/.test(cfg.apiKey)) {
     unsubs.forEach(u => u()); unsubs = [];
     if (!user) { document.body.classList.add("out"); document.body.classList.remove("staff"); db = null; return; }
     document.body.classList.remove("out"); $("#whoName").textContent = "Signed in as " + (user.email || "staff");
-    db = fs; ready.items = ready.buys = ready.sales = false; $("#status").textContent = "Loading…";
+    db = fs; ready.items = ready.buys = ready.sales = ready.defects = false; defErr = ""; $("#status").textContent = "Loading…";
     const timer = setTimeout(() => { if (!allReady()) $("#status").textContent = "Still loading… check the internet connection."; }, 10000);
     const conv = snap => snap.docs.map(d => { const v = d.data(); return {...v, id: v.id || d.id}; });
     const done = () => { if (allReady()) { clearTimeout(timer); $("#status").textContent = num(items.length) + " items · " + num(buys.length) + " purchases · " + num(sales.length) + " sales saved"; } };
     const sub = (name, set) => unsubs.push(fs.collection(name).onSnapshot(s => { set(conv(s)); ready[name] = true; done(); renderAll(); },
       err => { $("#status").textContent = err && err.code === "permission-denied" ? "This account isn't allowed to see the stock. Ask the owner to add your email in the Firestore rules." : "Couldn't load " + name + " (" + ((err && err.code) || "error") + ")."; }));
     sub("items", v => items = v); sub("buys", v => buys = v); sub("sales", v => sales = v);
+    /* defective records: if the Firestore rules don't allow them yet, the rest of the app still works */
+    unsubs.push(fs.collection("defects").onSnapshot(sn => { defects = conv(sn); defErr = ""; ready.defects = true; done(); renderAll(); },
+      err => { defects = []; ready.defects = true; defErr = err && err.code === "permission-denied" ? "Defective stock is switched off until \"defects\" is added to the Firestore rules (see SETUP.md). Everything else works." : "Couldn't load defective records (" + ((err && err.code) || "error") + ")."; done(); renderAll(); }));
     fromHash();
   });
 }
