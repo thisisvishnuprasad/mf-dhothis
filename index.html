@@ -228,6 +228,7 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 <div><label for="sQty" id="sQtyL">Quantity selling (scan once, type the count)</label><input id="sQty" type="number" min="1" step="1" inputmode="numeric" required></div>
 <div><label for="sRate">Rate (₹ per piece)</label><input id="sRate" type="number" min="0" step="0.01" inputmode="decimal" required></div>
 <div class="full"><label for="sCust" id="sCustL">Sold to (customer)</label><input id="sCust" autocomplete="off" required></div>
+<div><label for="sFirm">Firm</label><select id="sFirm" required><option value="MF">MF Dhothis</option><option value="MANJU">Manju Fabrics</option></select></div>
 <div><label for="sDate">Date</label><input id="sDate" type="date" required></div>
 <div><label for="sBill">Bill no. (optional)</label><input id="sBill" autocomplete="off"></div>
 <div class="full" id="sTotal" style="font-weight:600"></div>
@@ -363,6 +364,7 @@ const show = t => {
 };
 document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => show(b.dataset.tab)));
 $("#sDate").value = today(); $("#bDate").value = today();
+try { const f = localStorage.getItem("mf.firm"); if (f) $("#sFirm").value = f; } catch {}
 
 /* derived */
 const itemById = id => items.find(i => i.id===id);
@@ -551,7 +553,8 @@ $("#sellForm").addEventListener("submit", async e => {
   else if (qty > left) return msg($("#sellMsg"), "Only " + left + " in stock for " + current.name + ". Check the count, or enter the missing purchase first.", false);
   const ts = Date.now(), id = "s" + ts + Math.random().toString(36).slice(2,6);
   /* a return is saved as a sale with minus pieces, so stock and reports net it out */
-  const rec = {id, itemId: current.id, item: current.name, buyRate: Math.round(avgOf(current.id)*100)/100, qty: ret ? -qty : qty, rate, ret, customer: $("#sCust").value.trim(), date: $("#sDate").value, bill: $("#sBill").value.trim(), ts};
+  const rec = {id, itemId: current.id, item: current.name, buyRate: Math.round(avgOf(current.id)*100)/100, qty: ret ? -qty : qty, rate, ret, customer: $("#sCust").value.trim(), date: $("#sDate").value, bill: $("#sBill").value.trim(), firm: $("#sFirm").value, ts};
+  try { localStorage.setItem("mf.firm", rec.firm); } catch {}
   const btn = e.submitter; if (btn) btn.disabled = true;
   try { await db.doc("sales/"+id).set(rec);
     msg($("#sellMsg"), ret ? "Return saved: " + qty + " × " + current.name + " back from " + rec.customer + " (refund " + money(qty*rate) + "). Added back to stock." : "Saved: " + qty + " × " + current.name + " to " + rec.customer + " (" + money(qty*rate) + ").", true);
@@ -567,7 +570,7 @@ const armDelete = async (b, path) => {
 
 const renderToday = () => {
   const t = today(), list = sales.filter(s => s.date===t).sort((a,b)=>(b.ts||0)-(a.ts||0));
-  $("#todaySales").innerHTML = list.length ? list.map(s => '<li><div><b>'+esc(s.item)+'</b>'+(s.qty<0?'<span class="tag low">Return</span>':'')+'<div class="meta">'+esc(s.customer)+' · '+esc(num(Math.abs(s.qty)))+' × '+esc(money(s.rate))+'</div></div><div class="num">'+esc(money(s.qty*s.rate))+'<div><button class="ghost" data-del="sales/'+esc(s.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("")
+  $("#todaySales").innerHTML = list.length ? list.map(s => '<li><div><b>'+esc(s.item)+'</b>'+(s.qty<0?'<span class="tag low">Return</span>':'')+'<div class="meta">'+esc(s.customer)+(s.firm==="MANJU"?' · Manju Fabrics':'')+' · '+esc(num(Math.abs(s.qty)))+' × '+esc(money(s.rate))+'</div></div><div class="num">'+esc(money(s.qty*s.rate))+'<div><button class="ghost" data-del="sales/'+esc(s.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("")
     : '<li><span class="meta">No sales yet today.</span></li>';
 };
 
@@ -641,12 +644,12 @@ const renderXlSum = () => {
 };
 $("#xlBtn").addEventListener("click", async () => {
   const P = [...buys].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).map(b => ({"Date":b.date,"Item no":Number(no(b.itemId)),"Item":b.item,"Supplier":b.supplier,"Bill no":b.bill||"","Qty":Number(b.qty),"Purchase rate":Number(b.rate),"Amount":Number(b.qty)*Number(b.rate),"QR labels printed":Number(b.labels||0)}));
-  const S = [...sales].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).map(s => ({"Date":s.date,"Type":Number(s.qty)<0?"Return":"Sale","Item no":Number(no(s.itemId)),"Item":s.item,"Customer":s.customer,"Bill no":s.bill||"","Qty":Number(s.qty),"Rate":Number(s.rate),"Amount":Number(s.qty)*Number(s.rate)}));
+  const S = [...sales].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).map(s => ({"Date":s.date,"Type":Number(s.qty)<0?"Return":"Sale","Item no":Number(no(s.itemId)),"Item":s.item,"Customer":s.customer,"Firm":s.firm==="MANJU"?"Manju Fabrics":"MF Dhothis","Bill no":s.bill||"","Qty":Number(s.qty),"Rate":Number(s.rate),"Amount":Number(s.qty)*Number(s.rate)}));
   const T = [...items].sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(i => { const av = Math.round(avgOf(i.id)*100)/100, lf = leftOf(i.id); return {"Item no":Number(no(i.id)),"Item":i.name,"Rack":i.rack||"","Purchased":boughtOf(i.id),"Sold":soldOf(i.id),"Left":lf,"Avg purchase rate":av,"Stock value":Math.round(lf*av*100)/100,"Sales amount":Math.round(salesAmtOf(i.id)*100)/100,"QR labels printed":labelsOf(i.id)}; });
   const wb = XLSX.utils.book_new();
   const add = (rows, name, heads) => { const ws = XLSX.utils.json_to_sheet(rows, {header: heads}); ws["!cols"] = heads.map(h => ({wch: Math.min(40, Math.max(10, h.length+2, ...rows.map(r=>String(r[h]??"").length+2)))})); XLSX.utils.book_append_sheet(wb, ws, name); };
   add(P, "Purchases", ["Date","Item no","Item","Supplier","Bill no","Qty","Purchase rate","Amount","QR labels printed"]);
-  add(S, "Sales", ["Date","Type","Item no","Item","Customer","Bill no","Qty","Rate","Amount"]);
+  add(S, "Sales", ["Date","Type","Item no","Item","Customer","Firm","Bill no","Qty","Rate","Amount"]);
   add(T, "Stock", ["Item no","Item","Rack","Purchased","Sold","Left","Avg purchase rate","Stock value","Sales amount","QR labels printed"]);
   const buf = XLSX.write(wb, {bookType:"xlsx", type:"array"});
   try { await dl.save({filename:"MF DHOTHIS stock " + today() + ".xlsx", data: new Blob([buf])}); msg($("#xlMsg"), "Excel saved.", true); }

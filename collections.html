@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MF DHOTHIS collections</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600;700&family=Noto+Serif+Tamil:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f3ee,#0f1a18);--panel:light-dark(#fffdf8,#17241f);--ink:light-dark(#173a33,#ece7dc);--mute:light-dark(#6b706b,#a3ada6);--teal:light-dark(#153f38,#4fa58f);--brick:light-dark(#a8432a,#e8876c);--line:light-dark(#e6e1d6,#2b3a35);--ok:light-dark(#153f38,#4fa58f);--warn:light-dark(#8a6a1c,#d9b45a);--soft:light-dark(#efece4,#1d2c27);--gold:#c9a44a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Inter",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0;font-weight:600}
+.big,.sec{font-family:"Cormorant Garamond",serif;font-weight:500!important}
+button,input,select,textarea{font:inherit;color:inherit;font-size:16px}
+button{min-height:46px;padding:10px 18px;border-radius:14px;border:1.5px solid var(--teal);background:transparent;color:var(--teal);cursor:pointer;font-weight:600}
+button.main{background:var(--teal);border-color:var(--teal);color:#fff}
+button.red{border-color:var(--brick);color:var(--brick)}
+button.sm{min-height:36px;padding:4px 12px;font-size:14px;border-radius:10px}
+button.link{border:0;padding:0;min-height:0;font-weight:600;text-align:left;color:var(--ink);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--teal);outline-offset:1px}
+input,select{min-height:46px;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);width:100%}
+label{font-size:14px;font-weight:600;color:var(--mute);display:block;margin-bottom:4px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th{font-size:12px;color:var(--mute);text-align:left;font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tfoot td{font-weight:700;border-top:2px solid var(--ink)}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:99px;margin:2px 4px 0 0;background:var(--line);color:var(--ink)}
+.t-bad{background:var(--brick);color:#fff}.t-warn{background:color-mix(in srgb,var(--gold) 35%,transparent);color:var(--ink)}.t-ok{background:color-mix(in srgb,var(--teal) 18%,transparent);color:var(--ink)}
+.muted{color:var(--mute);font-size:14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+.hidden{display:none!important}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:center}
+.bhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:flex-start}
+.big{font-size:clamp(28px,7vw,44px);line-height:1.05;font-variant-numeric:tabular-nums}
+.sec{font-size:clamp(26px,5vw,34px)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin:14px 0}
+.sum div{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.sum b{display:block;font-family:"Cormorant Garamond",serif;font-weight:600;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.sum span{font-size:13px;color:var(--mute)}
+.seg{display:inline-flex;border:1.5px solid var(--teal);border-radius:14px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:40px;padding:6px 14px}
+.seg button[aria-pressed=true]{background:var(--teal);color:#fff}
+.old{color:var(--brick);font-weight:600}
+.line{border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:10px;background:var(--panel)}
+.line .amt{font-family:"Cormorant Garamond",serif;font-size:28px;font-weight:600;font-variant-numeric:tabular-nums}
+.line .narr{font-size:13px;color:var(--mute);word-break:break-word}
+.sugg{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.sugg button{text-align:left;min-height:40px;padding:6px 12px;font-size:14px}
+.sugg button small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+.msg{margin-top:8px;font-size:14px}.msg.ok{color:var(--ok)}.msg.bad{color:var(--brick)}
+.pickrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin-top:10px;align-items:end}@media(max-width:600px){.pickrow{grid-template-columns:minmax(0,1fr) auto}.pickrow .ign{grid-column:1/-1;width:100%!important}}
+.preview td{font-size:12px;padding:4px 6px;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;white-space:normal;color:var(--mute);font-size:13px}.stack td:empty{display:none}.stack tfoot tr{border-top:2px solid var(--ink)}}
+.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:10px;padding-bottom:10px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px}
+.brand .logo{width:40px;height:40px;border-radius:50%;background:var(--teal);display:grid;place-items:center;flex:none}
+.brand b{display:block;font-family:"Cormorant Garamond",serif;font-weight:600;font-size:24px;line-height:1}
+.brand small{display:block;font-size:10px;letter-spacing:.18em;color:var(--brick);text-transform:uppercase;margin-top:3px}
+nav{display:flex;gap:2px;flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}
+nav button{flex:none;background:transparent;color:var(--ink);border:0;border-radius:999px;font-weight:500;padding:8px 13px;min-height:40px;font-size:15px}
+nav button[aria-selected=true]{background:var(--teal);color:#fff}
+nav .cnt{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:99px;background:var(--brick);color:#fff;font-size:12px;line-height:20px}
+.hello{font-size:14px;color:var(--mute);margin:22px 0 2px}
+.title{font-family:"Cormorant Garamond",serif;font-weight:500;font-size:clamp(32px,6vw,46px);line-height:1.05;margin:0 0 8px}
+#status{padding:4px 0 8px;font-size:14px}
+[hidden]{display:none!important}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="top"><div class="wrap">
+<div class="brand"><span class="logo"><svg width="20" height="30" viewBox="0 0 20 30" aria-hidden="true"><path d="M10 1C16 8 16 13 10 17C4 13 4 8 10 1Z" fill="#d9b45a"/><path d="M10 6C13 9 13 12 10 14C7 12 7 9 10 6Z" fill="#a8432a"/><path d="M6 17Q10 20 14 17" stroke="#d9b45a" stroke-width="1.6" fill="none"/><rect x="9" y="18" width="2" height="12" fill="#d9b45a"/></svg></span><span><b>MF Dhothis</b><small>Collections</small></span></div>
+<nav role="tablist" id="mainNav" hidden>
+<button role="tab" data-t="out" aria-selected="true">Outstanding</button>
+<button role="tab" data-t="bank" aria-selected="false">Bank<span class="cnt hidden" id="matchCnt"></span></button>
+<button role="tab" data-t="settings" aria-selected="false">Settings</button>
+</nav>
+<button id="signOut" class="sm" hidden>Sign out</button>
+</div></div>
+<div class="wrap">
+<p class="hello"><span lang="ta" style="font-family:'Noto Serif Tamil',serif;font-weight:700;color:var(--brick)">யாமிருக்க பயமேன்</span> · Yaamirukka Bayamen</p>
+<h2 class="title">Who owes what, and since when.</h2>
+</div>
+<div class="wrap"><div id="status" class="muted" role="status"></div></div>
+
+<div class="wrap" id="loginBox" hidden>
+ <div class="panel" style="max-width:440px;margin:8px 0 48px">
+  <h2 class="big">Sign in</h2>
+  <p class="muted">Use the same login as the payments app. You only need to do this once on each phone or computer.</p>
+  <form id="lForm">
+   <div><label for="lEmail">Email</label><input id="lEmail" type="email" autocomplete="username" required></div>
+   <div style="margin-top:10px"><label for="lPass">Password</label><input id="lPass" type="password" autocomplete="current-password" required></div>
+   <div class="acts" style="margin-top:12px"><button class="main" type="submit">Sign in</button></div>
+  </form>
+  <div id="lMsg" class="muted" style="margin-top:8px"></div>
+ </div>
+</div>
+
+<main class="wrap" id="app" hidden style="padding-bottom:56px">
+
+<!-- OUTSTANDING -->
+<section id="out">
+ <div id="freshness"></div>
+ <div class="bhead" style="align-items:center;margin-top:6px">
+  <div class="seg" role="group" aria-label="Firm"><button data-f="ALL" aria-pressed="true">Both firms</button><button data-f="MF" aria-pressed="false">MF Dhothis</button><button data-f="MANJU" aria-pressed="false">Manju Fabrics</button></div>
+  <button id="xlOut" class="sm">Download Excel</button>
+ </div>
+ <div class="sum" id="outSum"></div>
+ <div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)">
+  <div><label for="q">Find a party</label><input id="q" type="search" placeholder="Type a name" autocomplete="off"></div>
+  <div><label for="sortBy">Sort by</label><select id="sortBy"><option value="due">Most owed first</option><option value="age">Oldest bill first</option><option value="old">Most over 90 days</option><option value="name">Name A–Z</option></select></div>
+ </div>
+ <div class="scroll" style="margin-top:12px"><table class="stack" id="outTable"><thead><tr><th>Party</th><th class="n">Due (₹)</th><th class="n">0–30 days</th><th class="n">31–60</th><th class="n">61–90</th><th class="n">91–180</th><th class="n">180+</th><th>Oldest bill</th><th>Last payment</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+ <p class="muted" id="outEmpty" hidden>No outstanding to show.</p>
+</section>
+
+<!-- ONE PARTY -->
+<section id="party" hidden>
+ <button id="pBack" class="sm">← Back to the list</button>
+ <div class="bhead" style="margin-top:14px"><div><h2 class="sec" id="pName"></h2><div id="pFirm" class="muted"></div></div><div style="text-align:right"><div class="big" id="pDue"></div><div class="muted" id="pDueL"></div></div></div>
+ <div class="panel" style="margin-top:16px">
+  <h3 style="font-size:18px">Bills not yet paid</h3>
+  <p class="muted">Payments are set against the oldest bills first.</p>
+  <div class="scroll"><table class="stack" id="pBills"><thead><tr><th>Bill</th><th>Date</th><th class="n">Still due (₹)</th><th class="n">Days old</th></tr></thead><tbody></tbody></table></div>
+ </div>
+ <div class="panel" style="margin-top:16px">
+  <h3 style="font-size:18px">Record a payment that isn't in a bank statement</h3>
+  <p class="muted">For cash, a cheque into another account, or an amount written off (discount, TDS, rate difference).</p>
+  <form id="payForm" class="grid" style="margin-top:10px">
+   <div><label for="pfKind">What</label><select id="pfKind"><option value="cash">Cash received</option><option value="other">Paid another way</option><option value="adjust">Write-off: discount / TDS / difference</option></select></div>
+   <div><label for="pfDate">Date</label><input id="pfDate" type="date" required></div>
+   <div><label for="pfAmt">Amount (₹)</label><input id="pfAmt" type="number" min="0.01" step="0.01" inputmode="decimal" required></div>
+   <div><label for="pfNote">Note (optional)</label><input id="pfNote" autocomplete="off"></div>
+   <div style="align-self:end"><button class="main" type="submit" style="width:100%">Save</button></div>
+  </form>
+  <div id="pfMsg" class="msg"></div>
+ </div>
+ <div class="panel" style="margin-top:16px">
+  <h3 style="font-size:18px">Everything since the start</h3>
+  <div class="scroll"><table class="stack" id="pHist"><thead><tr><th>Date</th><th>What</th><th class="n">Bill (₹)</th><th class="n">Paid (₹)</th><th></th></tr></thead><tbody></tbody></table></div>
+ </div>
+</section>
+
+<!-- BANK -->
+<section id="bank" hidden>
+ <div class="panel">
+  <h2 class="sec">Upload a bank statement</h2>
+  <p class="muted">Download the statement from net banking as Excel (.xls / .xlsx) or CSV. Statements can overlap: a payment already uploaded is never counted twice.</p>
+  <div class="grid" style="margin-top:10px">
+   <div><label for="upAcct">Which account is this statement for?</label><select id="upAcct"></select></div>
+   <div><label for="upFile">Statement file</label><input id="upFile" type="file" accept=".xls,.xlsx,.csv"></div>
+  </div>
+  <div id="upMsg" class="msg"></div>
+  <div id="mapBox" class="hidden" style="margin-top:12px">
+   <p><b>I couldn't find the columns by myself.</b> Tell me which row has the headings and which columns to use. This is remembered for this account.</p>
+   <div class="scroll"><table class="preview" id="mapPrev"></table></div>
+   <div class="grid" style="margin-top:10px">
+    <div><label for="mRow">Headings are in row</label><input id="mRow" type="number" min="1" value="1"></div>
+    <div><label for="mDate">Date column</label><select id="mDate"></select></div>
+    <div><label for="mNarr">Narration / description column</label><select id="mNarr"></select></div>
+    <div><label for="mCred">Credit / deposit column</label><select id="mCred"></select></div>
+   </div>
+   <div class="acts"><button class="main" id="mGo">Read with these columns</button></div>
+  </div>
+ </div>
+
+ <div style="margin-top:22px" class="bhead"><h2 class="sec">Payments to match</h2><span class="muted" id="toMatchInfo"></span></div>
+ <p class="muted">Tap the right party for each money-in line. Next time, the same sender is matched straight away.</p>
+ <datalist id="partyList"></datalist>
+ <div id="toMatch"></div>
+
+ <details style="margin-top:24px"><summary style="cursor:pointer;font-weight:600">Recently matched</summary><div class="scroll"><table class="stack" id="doneTable"><thead><tr><th>Date</th><th>Account</th><th class="n">Amount (₹)</th><th>Party</th><th>Narration</th><th></th></tr></thead><tbody></tbody></table></div></details>
+ <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Not party payments</summary><div class="scroll"><table class="stack" id="ignTable"><thead><tr><th>Date</th><th>Account</th><th class="n">Amount (₹)</th><th>Why</th><th>Narration</th><th></th></tr></thead><tbody></tbody></table></div></details>
+</section>
+
+<!-- SETTINGS -->
+<section id="settings" hidden>
+ <div class="panel">
+  <h2 class="sec">Starting balances</h2>
+  <p class="muted" id="opInfo"></p>
+  <div class="acts"><button class="main" id="opLoad">Load starting balances</button></div>
+  <div id="opMsg" class="msg"></div>
+ </div>
+ <div class="panel" style="margin-top:16px">
+  <h2 class="sec">Bills from Tally</h2>
+  <p class="muted">The Tally sync program on the shop computer sends every sales bill and credit note here. See SETUP-collections.md.</p>
+  <div id="syncInfo" style="margin-top:8px"></div>
+ </div>
+ <div class="panel" style="margin-top:16px">
+  <h2 class="sec">Bank accounts</h2>
+  <p class="muted">Money coming into an account is first looked for among that firm's parties.</p>
+  <div class="scroll"><table class="stack" id="acTable"><thead><tr><th>Account</th><th>Firm</th><th>Last statement up to</th><th></th></tr></thead><tbody></tbody></table></div>
+  <form id="acForm" class="grid" style="margin-top:12px">
+   <div><label for="acName">New account name</label><input id="acName" placeholder="e.g. Federal Bank SB" required></div>
+   <div><label for="acFirm">Firm</label><select id="acFirm"><option value="MF">MF Dhothis</option><option value="MANJU">Manju Fabrics</option></select></div>
+   <div style="align-self:end"><button type="submit" style="width:100%">Add account</button></div>
+  </form>
+  <div id="acMsg" class="msg"></div>
+ </div>
+</section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config-payments.js"></script>
+<script src="collections-core.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clean=s=>String(s??'').replace(/\u00a0/g,' ').replace(/\s+/g,' ').trim();
+const FIRM={MF:'MF Dhothis',MANJU:'Manju Fabrics'};
+const COL={bills:'col_bills',pays:'col_pays',lines:'col_lines',aliases:'col_aliases',settings:'col_settings'};
+const DEF_ACCTS=[{id:'mf-icici',label:'ICICI OD',firm:'MF'},{id:'mf-sib',label:'South Indian Bank',firm:'MF'},{id:'mf-sbi',label:'SBI current',firm:'MF'},{id:'mj-kotak',label:'Kotak current',firm:'MANJU'},{id:'mj-sbi',label:'SBI current',firm:'MANJU'}];
+const S={bills:new Map(),pays:new Map(),lines:new Map(),aliases:{},cfg:{},sync:{},firm:'ALL',party:null,led:[],ready:{}};
+let fs=null,FV=null,unsubs=[];
+const today=()=>Core.ymd(new Date());
+const dmy=iso=>{if(!iso)return'';const [y,m,d]=iso.split('-');return d+'-'+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1]+'-'+y.slice(2)};
+const inr=n=>Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:0});
+const inr2=n=>Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
+const status=t=>{$('#status').textContent=t};
+const msg=(el,t,ok)=>{el.textContent=t;el.className='msg '+(ok===true?'ok':ok===false?'bad':'')};
+const accts=()=>S.cfg.accounts&&S.cfg.accounts.length?S.cfg.accounts:DEF_ACCTS;
+const acct=id=>accts().find(a=>a.id===id)||{id,label:id,firm:'MF'};
+const acctName=id=>{const a=acct(id);return a.label+' · '+FIRM[a.firm]};
+const asOf=()=>S.cfg.asOf||'2026-12-17';
+const pkey=(f,p)=>f+'|'+p;
+
+/* ---------- tabs ---------- */
+function tab(t){$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));['out','bank','settings','party'].forEach(id=>$('#'+id).hidden=id!==t);scrollTo({top:0})}
+$('#mainNav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)tab(b.dataset.t)});
+
+/* ---------- the sums ---------- */
+function recompute(){
+ const bills=[...S.bills.values()],pays=[...S.pays.values()];
+ S.led=Core.ledger(bills,pays,today());
+ renderOut();renderParty();renderBank();renderSettings();
+}
+const shown=()=>S.led.filter(r=>(S.firm==='ALL'||r.firm===S.firm)&&Math.abs(r.due)>0.5);
+function renderOut(){
+ const q=clean($('#q').value).toLowerCase();
+ let L=shown();
+ const pos=L.filter(r=>r.due>0),tot=pos.reduce((s,r)=>s+r.due,0),o90=pos.reduce((s,r)=>s+r.buckets.d180+r.buckets.over,0);
+ const nNew=[...S.lines.values()].filter(l=>l.status==='new').length;
+ $('#outSum').innerHTML=`<div><b>₹${inr(tot)}</b><span>to collect · ${pos.length} parties</span></div><div><b>₹${inr(o90)}</b><span>over 90 days old</span></div><div><b>₹${inr(pos.reduce((s,r)=>s+r.buckets.d30,0))}</b><span>billed in the last 30 days</span></div>`+(nNew?`<div style="border-color:var(--brick)"><b>${nNew}</b><span>bank payments waiting to be matched — the list is not final until they are</span></div>`:'');
+ if(q)L=L.filter(r=>r.party.toLowerCase().includes(q));
+ const so=$('#sortBy').value;
+ L.sort(so==='name'?(a,b)=>a.party.localeCompare(b.party):so==='age'?(a,b)=>b.oldestAge-a.oldestAge||b.due-a.due:so==='old'?(a,b)=>(b.buckets.d180+b.buckets.over)-(a.buckets.d180+a.buckets.over)||b.due-a.due:(a,b)=>b.due-a.due);
+ const cell=v=>v>0.5?inr(v):'';
+ $('#outTable tbody').innerHTML=L.map(r=>{const b=r.buckets,adv=r.due<0;
+  return `<tr><td><button class="link" data-p="${esc(pkey(r.firm,r.party))}">${esc(r.party)}</button>${S.firm==='ALL'?`<div><span class="tag">${FIRM[r.firm]}</span></div>`:''}</td>
+  <td class="n"><b>${adv?'Advance '+inr(-r.due):inr(r.due)}</b></td><td class="n">${cell(b.d30)}</td><td class="n">${cell(b.d60)}</td><td class="n">${cell(b.d90)}</td><td class="n ${b.d180>0.5?'old':''}">${cell(b.d180)}</td><td class="n ${b.over>0.5?'old':''}">${cell(b.over)}</td>
+  <td style="white-space:nowrap">${r.oldest?dmy(r.oldest)+`<div class="muted">${r.oldestAge} days</div>`:''}</td><td style="white-space:nowrap">${(lp=>lp?dmy(lp.date)+'<div class="muted">₹'+inr(lp.amount)+'</div>':'<span class="muted">None this year</span>')(r.lastPay||(S.lastPay0||{})[pkey(r.firm,r.party)])}</td></tr>`}).join('');
+ const T=k=>L.filter(r=>r.due>0).reduce((s,r)=>s+r.buckets[k],0);
+ $('#outTable tfoot').innerHTML=L.length>1?`<tr><td>Total</td><td class="n">${inr(L.filter(r=>r.due>0).reduce((s,r)=>s+r.due,0))}</td><td class="n">${inr(T('d30'))}</td><td class="n">${inr(T('d60'))}</td><td class="n">${inr(T('d90'))}</td><td class="n">${inr(T('d180'))}</td><td class="n">${inr(T('over'))}</td><td></td><td></td></tr>`:'';
+ $('#outEmpty').hidden=L.length>0;
+ renderFresh();
+}
+function renderFresh(){
+ const out=[];const sy=S.sync||{};
+ for(const f of ['MF','MANJU']){const s=sy[f];
+  if(!s)out.push(`<span class="tag t-warn">${FIRM[f]}: no bills from Tally yet</span>`);
+  else{const h=(Date.now()-s.at)/36e5;out.push(`<span class="tag ${s.error?'t-bad':h>48?'t-warn':'t-ok'}">${FIRM[f]} bills from Tally: ${s.error?'last try failed':new Date(s.at).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</span>`)}}
+ for(const a of accts()){const last=lastStmt(a.id);if(!last)continue;const d=(Date.parse(today())-Date.parse(last))/864e5;if(d>16)out.push(`<span class="tag t-warn">${esc(a.label)} (${FIRM[a.firm]}) statement only up to ${dmy(last)}</span>`)}
+ $('#freshness').innerHTML=out.join(' ');
+}
+const lastStmt=id=>{let m='';for(const l of S.lines.values())if(l.account===id&&l.date>m)m=l.date;return m};
+$('#q').addEventListener('input',renderOut);$('#sortBy').addEventListener('change',renderOut);
+$('.seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.firm=b.dataset.f;$$('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderOut()});
+$('#outTable').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b){S.party=b.dataset.p;renderParty();tab('party')}});
+
+/* ---------- one party ---------- */
+$('#pBack').addEventListener('click',()=>{S.party=null;tab('out')});
+function renderParty(){
+ if(!S.party)return;
+ const [f,p]=[S.party.slice(0,S.party.indexOf('|')),S.party.slice(S.party.indexOf('|')+1)];
+ const r=S.led.find(x=>x.firm===f&&x.party===p)||{due:0,unpaid:[],advance:0};
+ $('#pName').textContent=p;$('#pFirm').textContent=FIRM[f];
+ $('#pDue').textContent=r.due<0?'₹'+inr2(-r.due):'₹'+inr2(r.due);$('#pDueL').textContent=r.due<0?'paid in advance':'still to collect';
+ $('#pBills tbody').innerHTML=r.unpaid.length?r.unpaid.map(u=>`<tr><td>${esc(u.ref)}</td><td>${dmy(u.date)}</td><td class="n">${inr2(u.left)}</td><td class="n ${u.age>90?'old':''}">${u.age}</td></tr>`).join(''):'<tr><td colspan="4" class="muted">Nothing unpaid.</td></tr>';
+ const H=[];
+ for(const b of S.bills.values())if(b.firm===f&&b.party===p)H.push({date:b.date,what:b.kind==='opening'?(b.amount<0?'Advance at start':'Unpaid at start: '+b.ref):b.amount<0?'Credit note '+b.ref:'Bill '+b.ref,bill:b.amount>0?b.amount:0,paid:b.amount<0?-b.amount:0,id:null});
+ for(const [id,x] of S.pays)if(x.firm===f&&x.party===p)H.push({date:x.date,what:x.kind==='bank'?'Bank: '+acctName(x.account):x.kind==='cash'?'Cash':x.kind==='adjust'?'Written off':'Paid another way',note:x.note||x.narr||'',bill:0,paid:x.amount,id,kind:x.kind});
+ H.sort((a,b)=>b.date.localeCompare(a.date));
+ $('#pHist tbody').innerHTML=H.map(h=>`<tr><td>${dmy(h.date)}</td><td>${esc(h.what)}${h.note?`<div class="muted">${esc(h.note)}</div>`:''}</td><td class="n">${h.bill?inr2(h.bill):''}</td><td class="n">${h.paid?inr2(h.paid):''}</td><td>${h.id?`<button class="sm red" data-undo="${esc(h.id)}">${h.kind==='bank'?'Unmatch':'Delete'}</button>`:''}</td></tr>`).join('');
+}
+$('#pfDate').value=today();
+$('#payForm').addEventListener('submit',async e=>{e.preventDefault();if(!S.party)return;
+ const i=S.party.indexOf('|'),f=S.party.slice(0,i),p=S.party.slice(i+1),a=Number($('#pfAmt').value),d=$('#pfDate').value,k=$('#pfKind').value;
+ if(!(a>0)||!d)return msg($('#pfMsg'),'Enter the date and amount.',false);
+ if(d<=asOf())return msg($('#pfMsg'),'That date is on or before '+dmy(asOf())+', which is already in the starting balance.',false);
+ try{const id='m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  await fs.collection(COL.pays).doc(id).set({firm:f,party:p,date:d,amount:a,kind:k,note:clean($('#pfNote').value),ts:Date.now()});
+  $('#pfAmt').value='';$('#pfNote').value='';msg($('#pfMsg'),'Saved ₹'+inr2(a)+' for '+p+'.',true)}catch(err){msg($('#pfMsg'),'Not saved ('+(err.code||err.message)+').',false)}});
+$('#pHist').addEventListener('click',e=>{const b=e.target.closest('[data-undo]');if(b)undoPay(b.dataset.undo,b)});
+async function undoPay(id,btn){
+ if(btn&&!btn.dataset.armed){const t=btn.textContent;btn.dataset.armed=1;btn.textContent='Sure?';setTimeout(()=>{if(btn.isConnected){delete btn.dataset.armed;btn.textContent=t}},4000);return}
+ const p=S.pays.get(id);if(!p)return;const wb=fs.batch();wb.delete(fs.collection(COL.pays).doc(id));
+ if(p.lineId&&S.lines.has(p.lineId))wb.update(fs.collection(COL.lines).doc(p.lineId),{status:'new',payId:FV.delete(),firm:FV.delete(),party:FV.delete()});
+ try{await wb.commit()}catch(err){status('Could not undo ('+(err.code||err.message)+').')}
+}
+
+/* ---------- bank statements ---------- */
+function fillAccts(){const cur=$('#upAcct').value;$('#upAcct').innerHTML='<option value="">Choose the account…</option>'+accts().map(a=>`<option value="${esc(a.id)}">${esc(a.label)} · ${FIRM[a.firm]}</option>`).join('');if(cur)$('#upAcct').value=cur}
+let PEND=null; // {rows, account, file}
+$('#upFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const ac=$('#upAcct').value;
+ if(!ac){e.target.value='';return msg($('#upMsg'),'First choose which account the statement is for.',false)}
+ msg($('#upMsg'),'Reading '+f.name+'…');$('#mapBox').classList.add('hidden');
+ try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});
+  let best=null;
+  for(const n of wb.SheetNames){const rows=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''});
+   const saved=(S.cfg.formats||{})[ac];let map=null;
+   if(saved){const h=(rows[saved.headerRow]||[]).map(clean);if(clean(h[saved.date])===saved.dateHead&&clean(h[saved.narr])===saved.narrHead)map={...saved,debit:-1,amount:-1,drcr:-1,ref:-1}}
+   map=map||Core.detectColumns(rows);
+   if(map){best={rows,map};break}
+   if(!best||rows.length>best.rows.length)best={rows,map:null}}
+  PEND={rows:best.rows,account:ac,file:f.name};
+  if(best.map)await takeLines(best.map);else showMap();
+ }catch(err){msg($('#upMsg'),'Could not read this file ('+(err.code||err.message)+'). Download it again as Excel or CSV.',false)}
+ e.target.value='';
+});
+function showMap(){
+ const R=PEND.rows,w=Math.max(...R.slice(0,20).map(r=>r.length),1);
+ $('#mapPrev').innerHTML=R.slice(0,15).map((r,i)=>`<tr><td class="muted">${i+1}</td>${Array.from({length:w},(_,j)=>`<td>${esc(r[j] instanceof Date?Core.ymd(r[j]):r[j])}</td>`).join('')}</tr>`).join('');
+ const opts=()=>{const h=(R[(+$('#mRow').value||1)-1]||[]);return Array.from({length:w},(_,j)=>`<option value="${j}">Column ${j+1}: ${esc(clean(h[j]instanceof Date?'':h[j]).slice(0,30))}</option>`).join('')};
+ const fill=()=>{['#mDate','#mNarr','#mCred'].forEach(s=>$(s).innerHTML=opts())};fill();$('#mRow').oninput=fill;
+ $('#mapBox').classList.remove('hidden');msg($('#upMsg'),'');
+}
+$('#mGo').addEventListener('click',async()=>{if(!PEND)return;const hr=(+$('#mRow').value||1)-1,h=(PEND.rows[hr]||[]).map(clean);
+ const map={headerRow:hr,date:+$('#mDate').value,narr:+$('#mNarr').value,credit:+$('#mCred').value,debit:-1,amount:-1,drcr:-1,ref:-1};
+ const fm={...(S.cfg.formats||{})};fm[PEND.account]={headerRow:hr,date:map.date,narr:map.narr,credit:map.credit,dateHead:h[map.date],narrHead:h[map.narr]};
+ try{await fs.collection(COL.settings).doc('main').set({formats:fm},{merge:true})}catch{}
+ $('#mapBox').classList.add('hidden');await takeLines(map)});
+async function takeLines(map){
+ const L=Core.credits(PEND.rows,map),ac=acct(PEND.account);
+ if(!L.length)return msg($('#upMsg'),'No money-in lines found in '+PEND.file+'. Is it the right file?',false);
+ const seen={},fresh=[];let dup=0,early=0;
+ for(const l of L){let id=Core.lineId(ac.id,l);seen[id]=(seen[id]||0)+1;if(seen[id]>1)id+='-'+seen[id];
+  if(l.date<=asOf()){early++;continue}
+  if(S.lines.has(id)){dup++;continue}
+  fresh.push([id,{account:ac.id,firm:ac.firm,date:l.date,amount:l.amount,narr:l.narr,ref:l.ref||'',status:'new',file:PEND.file,ts:Date.now()}])}
+ try{for(let i=0;i<fresh.length;i+=400){const wb=fs.batch();for(const [id,d] of fresh.slice(i,i+400))wb.set(fs.collection(COL.lines).doc(id),d);await wb.commit()}
+  const ds=L.map(l=>l.date).sort();
+  const auto=await autoMatch(fresh);
+  msg($('#upMsg'),`${PEND.file}: ${L.length} money-in lines from ${dmy(ds[0])} to ${dmy(ds[ds.length-1])}. ${fresh.length} new to match`+(dup?`, ${dup} already uploaded`:'')+(early?`, ${early} on or before ${dmy(asOf())} skipped (already in the starting balance)`:'')+'.'+(auto?` ${auto} of the new ones matched straight away to senders seen before.`:''),true);
+ }catch(err){msg($('#upMsg'),'Not saved ('+(err.code||err.message)+').',false)}
+ PEND=null;
+}
+function partyInfo(){
+ const m=new Map();for(const r of S.led)m.set(pkey(r.firm,r.party),{firm:r.firm,party:r.party,due:r.due,open:r.unpaid.map(u=>u.left)});
+ for(const b of S.bills.values())if(!m.has(pkey(b.firm,b.party)))m.set(pkey(b.firm,b.party),{firm:b.firm,party:b.party,due:0,open:[]});
+ return [...m.values()];
+}
+async function autoMatch(extra,alias){
+ const P=partyInfo(),A={...S.aliases,...(alias||{})},all=new Map([...S.lines,...(extra||[])]);let n=0;const wb=fs.batch();
+ for(const [id,l] of all){if(l.status!=='new')continue;
+  const s=Core.suggest(l,[l.firm],P,A);const top=s.list[0];
+  if(top&&top.score>=2&&(!s.list[1]||s.list[1].score<2)){addMatch(wb,id,l,top.firm,top.party,s.key);n++}}
+ if(n)await wb.commit();
+ return n;
+}
+function addMatch(wb,id,l,firm,party,key){
+ const pid='p_'+id;
+ wb.set(fs.collection(COL.pays).doc(pid),{firm,party,date:l.date,amount:l.amount,kind:'bank',account:l.account,lineId:id,narr:l.narr,ts:Date.now()});
+ wb.update(fs.collection(COL.lines).doc(id),{status:'matched',payId:pid,firm,party});
+ if(key&&key.replace(/[^A-Z]/g,'').length>=3)wb.set(fs.collection(COL.aliases).doc(key.replace(/\//g,' ').slice(0,300)),{firm,party,ts:Date.now()});
+}
+async function match(id,firm,party){
+ const l=S.lines.get(id);if(!l||l.status!=='new')return;const key=Core.suggest(l,[l.firm],[],{}).key;const wb=fs.batch();addMatch(wb,id,l,firm,party,key);
+ try{await wb.commit();const lines=[...S.lines].filter(([k])=>k!==id);await autoMatch(lines,key?{[key]:{firm,party}}:null)}catch(err){status('Not saved ('+(err.code||err.message)+').')}
+}
+function renderBank(){
+ fillAccts();
+ const P=partyInfo();
+ $('#partyList').innerHTML=P.sort((a,b)=>a.party.localeCompare(b.party)).map(p=>`<option value="${esc(p.party+' · '+FIRM[p.firm])}">`).join('');
+ const N=[...S.lines].filter(([,l])=>l.status==='new').sort((a,b)=>a[1].date.localeCompare(b[1].date));
+ $('#matchCnt').textContent=N.length;$('#matchCnt').classList.toggle('hidden',!N.length);
+ $('#toMatchInfo').textContent=N.length?N.length+' waiting · ₹'+inr(N.reduce((s,[,l])=>s+l.amount,0)):'All matched';
+ $('#toMatch').innerHTML=N.length?N.map(([id,l])=>{const s=Core.suggest(l,[l.firm],P,S.aliases);
+  return `<div class="line" data-id="${esc(id)}"><div class="bhead"><div><span class="amt">₹${inr2(l.amount)}</span> <span class="muted">${dmy(l.date)} · ${esc(acctName(l.account))}</span></div></div>
+  <div class="narr">${esc(l.narr)}${l.ref?' · '+esc(l.ref):''}</div>${s.sender?`<div class="muted">Sender looks like <b>${esc(s.sender)}</b></div>`:''}
+  <div class="sugg">${s.list.map(x=>`<button data-m="${esc(pkey(x.firm,x.party))}">${esc(x.party)}${x.firm!==l.firm?' · '+FIRM[x.firm]:''}<small>${esc(x.why)}</small></button>`).join('')}</div>
+  <div class="pickrow"><div><label>Or pick the party</label><input list="partyList" class="pick" placeholder="Type a party name" autocomplete="off"></div><button class="pickGo">Save</button><select class="ign" aria-label="Not a party payment" style="width:auto"><option value="">Not a party payment…</option><option>Transfer between our own accounts</option><option>Loan / OD / bank</option><option>Cash deposited</option><option>Refund or other</option></select></div>
+  <div class="msg"></div></div>`}).join(''):'<p class="muted">Nothing to match. Upload the next statement when it is due.</p>';
+ const D=[...S.lines.values()].filter(l=>l.status==='matched').sort((a,b)=>b.date.localeCompare(a.date)).slice(0,60);
+ $('#doneTable tbody').innerHTML=D.map(l=>`<tr><td>${dmy(l.date)}</td><td>${esc(acctName(l.account))}</td><td class="n">${inr2(l.amount)}</td><td><b>${esc(l.party)}</b><div class="muted">${FIRM[l.firm]}</div></td><td class="muted">${esc(l.narr)}</td><td><button class="sm red" data-undo="${esc(l.payId)}">Unmatch</button></td></tr>`).join('');
+ const I=[...S.lines].filter(([,l])=>l.status==='ignored').sort((a,b)=>b[1].date.localeCompare(a[1].date)).slice(0,60);
+ $('#ignTable tbody').innerHTML=I.map(([id,l])=>`<tr><td>${dmy(l.date)}</td><td>${esc(acctName(l.account))}</td><td class="n">${inr2(l.amount)}</td><td>${esc(l.why||'')}</td><td class="muted">${esc(l.narr)}</td><td><button class="sm" data-back="${esc(id)}">Put back</button></td></tr>`).join('');
+}
+$('#toMatch').addEventListener('click',async e=>{const box=e.target.closest('.line');if(!box)return;const id=box.dataset.id;
+ const b=e.target.closest('[data-m]');if(b){const k=b.dataset.m,i=k.indexOf('|');b.disabled=true;await match(id,k.slice(0,i),k.slice(i+1));return}
+ if(e.target.closest('.pickGo')){const v=clean(box.querySelector('.pick').value),m=v.match(/^(.*) · (MF Dhothis|Manju Fabrics)$/);
+  let firm,party;if(m){party=m[1];firm=m[2]==='MF Dhothis'?'MF':'MANJU'}else if(v){party=v.toUpperCase();firm=S.lines.get(id).firm}
+  if(!party)return msg(box.querySelector('.msg'),'Type or pick a party name.',false);
+  if(!m&&!confirm(`"${party}" is not in the list of parties. Save it as a new party under ${FIRM[firm]}?`))return;
+  await match(id,firm,party)}});
+$('#toMatch').addEventListener('change',async e=>{const s=e.target.closest('.ign');if(!s||!s.value)return;const id=s.closest('.line').dataset.id;
+ try{await fs.collection(COL.lines).doc(id).update({status:'ignored',why:s.value})}catch(err){status('Not saved ('+(err.code||err.message)+').')}});
+$('#doneTable').addEventListener('click',e=>{const b=e.target.closest('[data-undo]');if(b)undoPay(b.dataset.undo,b)});
+$('#ignTable').addEventListener('click',async e=>{const b=e.target.closest('[data-back]');if(!b)return;try{await fs.collection(COL.lines).doc(b.dataset.back).update({status:'new',why:FV.delete()})}catch(err){status('Not saved ('+(err.code||err.message)+').')}});
+
+/* ---------- settings ---------- */
+function renderSettings(){
+ const op=[...S.bills.values()].filter(b=>b.kind==='opening');
+ $('#opInfo').textContent=op.length?`Loaded: ${op.length} unpaid bills and advances, as they stood in Tally at the end of ${dmy(asOf())}. Bills after that come from the Tally sync; payments after that come from bank statements.`:'Not loaded yet. Press the button once to load each party\'s outstanding from Tally as at the end of 17 Dec 2026.';
+ $('#opLoad').disabled=op.length>0;
+ const sy=S.sync||{};
+ $('#syncInfo').innerHTML=['MF','MANJU'].map(f=>{const s=sy[f],n=[...S.bills.values()].filter(b=>b.firm===f&&b.src==='tally').length;
+  return `<div style="margin-top:6px"><b>${FIRM[f]}</b>: ${s?`last run ${new Date(s.at).toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}${s.error?` — <span class="old">${esc(s.error)}</span>`:''}`:'never run'} · ${n} bills and credit notes since ${dmy(asOf())}</div>`}).join('');
+ $('#acTable tbody').innerHTML=accts().map(a=>{const l=lastStmt(a.id);return `<tr><td><b>${esc(a.label)}</b></td><td>${FIRM[a.firm]}</td><td>${l?dmy(l):'<span class="muted">none yet</span>'}</td><td>${l?'':`<button class="sm red" data-del="${esc(a.id)}">Remove</button>`}</td></tr>`}).join('');
+}
+$('#opLoad').addEventListener('click',async()=>{$('#opLoad').disabled=true;msg($('#opMsg'),'Loading…');
+ try{const r=await fetch('opening-2026-12-17.json',{cache:'no-store'});if(!r.ok)throw new Error('opening-2026-12-17.json is missing from the website');
+  const o=await r.json(),rows=o.rows;
+  for(let i=0;i<rows.length;i+=400){const wb=fs.batch();rows.slice(i,i+400).forEach((x,j)=>wb.set(fs.collection(COL.bills).doc('op-'+String(i+j).padStart(4,'0')),{firm:x.firm,party:x.party,date:x.date,ref:x.ref,amount:x.amount,kind:'opening',src:'opening'}));await wb.commit()}
+  await fs.collection(COL.settings).doc('main').set({asOf:o.asOf,accounts:accts()},{merge:true});
+  if(o.lastPayments)await fs.collection(COL.settings).doc('lastpay').set(o.lastPayments);
+  msg($('#opMsg'),'Loaded '+rows.length+' rows.',true)}catch(err){$('#opLoad').disabled=false;msg($('#opMsg'),'Not loaded ('+(err.code||err.message)+').',false)}});
+$('#acForm').addEventListener('submit',async e=>{e.preventDefault();const label=clean($('#acName').value),firm=$('#acFirm').value;if(!label)return;
+ const id=firm.toLowerCase()+'-'+label.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+Date.now().toString(36).slice(-3);
+ try{await fs.collection(COL.settings).doc('main').set({accounts:[...accts(),{id,label,firm}]},{merge:true});$('#acName').value='';msg($('#acMsg'),'Added.',true)}catch(err){msg($('#acMsg'),'Not saved ('+(err.code||err.message)+').',false)}});
+$('#acTable').addEventListener('click',async e=>{const b=e.target.closest('[data-del]');if(!b)return;
+ try{await fs.collection(COL.settings).doc('main').set({accounts:accts().filter(a=>a.id!==b.dataset.del)},{merge:true})}catch(err){msg($('#acMsg'),'Not saved ('+(err.code||err.message)+').',false)}});
+
+/* ---------- Excel ---------- */
+$('#xlOut').addEventListener('click',()=>{
+ const wb=XLSX.utils.book_new(),firms=S.firm==='ALL'?['MF','MANJU']:[S.firm];
+ for(const f of firms){const L=S.led.filter(r=>r.firm===f&&Math.abs(r.due)>0.5);
+  const rows=L.map(r=>({'Party':r.party,'Due':r.due,'0-30 days':Math.round(r.buckets.d30),'31-60 days':Math.round(r.buckets.d60),'61-90 days':Math.round(r.buckets.d90),'91-180 days':Math.round(r.buckets.d180),'180+ days':Math.round(r.buckets.over),'Oldest bill':r.oldest,...(lp=>({'Last payment date':lp?lp.date:'','Last payment':lp?lp.amount:''}))(r.lastPay||(S.lastPay0||{})[pkey(r.firm,r.party)])}));
+  const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=[{wch:42},{wch:12},{wch:11},{wch:11},{wch:11},{wch:12},{wch:11},{wch:12},{wch:16},{wch:12}];XLSX.utils.book_append_sheet(wb,ws,FIRM[f])}
+ const B=[];for(const r of S.led)if(firms.includes(r.firm))for(const u of r.unpaid)B.push({'Firm':FIRM[r.firm],'Party':r.party,'Bill':u.ref,'Bill date':u.date,'Still due':u.left,'Days old':u.age});
+ const ws=XLSX.utils.json_to_sheet(B);ws['!cols']=[{wch:14},{wch:42},{wch:16},{wch:12},{wch:12},{wch:9}];XLSX.utils.book_append_sheet(wb,ws,'Unpaid bills');
+ XLSX.writeFile(wb,'Outstanding '+dmy(today())+'.xlsx');
+});
+
+/* ---------- Firebase ---------- */
+function listen(){
+ unsubs.forEach(u=>u());unsubs=[];S.ready={};
+ const err=e=>status(e&&e.code==='permission-denied'?'This login is not allowed to see collections. Add the col_ collections to the Firestore rules (see SETUP-collections.md).':'Could not load data ('+((e&&e.code)||'error')+').');
+ const sub=(c,n,fn)=>unsubs.push(fs.collection(c).onSnapshot(s=>{fn(s);S.ready[n]=1;if(['b','p','l','a','s'].every(k=>S.ready[k])){status(S.bills.size?'':'Nothing here yet. Go to Settings and load the starting balances.');recompute()}},err));
+ sub(COL.bills,'b',s=>{S.bills=new Map(s.docs.map(d=>[d.id,d.data()]))});
+ sub(COL.pays,'p',s=>{S.pays=new Map(s.docs.map(d=>[d.id,d.data()]))});
+ sub(COL.lines,'l',s=>{S.lines=new Map(s.docs.map(d=>[d.id,d.data()]))});
+ sub(COL.aliases,'a',s=>{S.aliases=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]))});
+ sub(COL.settings,'s',s=>{const m=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));S.cfg=m.main||{};S.sync=m.sync||{};S.lastPay0=m.lastpay||{}});
+}
+const boot=()=>{
+ const cfg=window.FIREBASE_CONFIG;
+ if(!cfg||!cfg.apiKey||/PASTE/.test(cfg.apiKey)){status('Setup needed: firebase-config-payments.js is missing.');return}
+ if(!firebase.apps.length)firebase.initializeApp(cfg);
+ fs=firebase.firestore();FV=firebase.firestore.FieldValue;const auth=firebase.auth();
+ $('#lForm').addEventListener('submit',async e=>{e.preventDefault();$('#lMsg').textContent='Signing in…';
+  try{await auth.signInWithEmailAndPassword(clean($('#lEmail').value),$('#lPass').value);$('#lPass').value='';$('#lMsg').textContent=''}
+  catch(err){const c=err.code||'';$('#lMsg').textContent=/invalid|wrong-password|user-not-found/.test(c)?'Email or password is wrong.':/network/.test(c)?'No internet. Check the connection and try again.':/too-many/.test(c)?'Too many tries. Wait a few minutes.':'Could not sign in ('+c+').'}});
+ $('#signOut').addEventListener('click',()=>auth.signOut());
+ auth.onAuthStateChanged(u=>{const on=!!u;$('#loginBox').hidden=on;$('#app').hidden=!on;$('#mainNav').hidden=!on;$('#signOut').hidden=!on;
+  if(on){status('Loading…');listen()}else{unsubs.forEach(x=>x());unsubs=[];S.bills=new Map();S.pays=new Map();S.lines=new Map();status('')}});
+};
+window.__COL_TEST__={S,recompute,tab};
+if(document.readyState==='loading')addEventListener('DOMContentLoaded',boot);else boot();
+}
+</script>
+</body>
+</html>
