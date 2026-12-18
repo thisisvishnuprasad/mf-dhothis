@@ -406,10 +406,10 @@ Use "sure":"low" when the name or amount is hard to read.
 Account list (n | name | nickname/note):
 ${table}`;
  $('#phPanel').classList.remove('hidden');$('#phTable tbody').innerHTML='';$('#phAddMsg').textContent='';
- const t0=Date.now(),tick=setInterval(()=>{$('#phMsg').textContent='Reading the photo… '+Math.round((Date.now()-t0)/1000)+' s'},1000);$('#phMsg').textContent='Reading the photo…';
+ let note='';const t0=Date.now(),tick=setInterval(()=>{$('#phMsg').textContent='Reading the photo… '+Math.round((Date.now()-t0)/1000)+' s'+(note?' · '+note:'')},1000);$('#phMsg').textContent='Reading the photo…';
  phCtl=new AbortController();
  try{
-  let res;try{res=await SAMPLE.json(prompt,{images:[f],signal:phCtl.signal,cache:false})}finally{clearInterval(tick)}
+  BUSY=t=>{note=t};let res;try{res=await SAMPLE.json(prompt,{images:[f],signal:phCtl.signal,cache:false})}finally{clearInterval(tick);BUSY=null}
   const rows=Array.isArray(res?.rows)?res.rows:[];
   S.ph=rows.map(x=>{const n=Number(x?.n),k=Number.isInteger(n)&&n>=1&&n<=list.length?list[n-1][0]:'';const amount=Number(String(x?.amount??'').replace(/[^0-9.]/g,''))||0;const signed=!!x?.signed,gpay=!!x?.gpay;
    return {written:clean(x?.written).slice(0,80),amount,key:k,signed,gpay,sure:x?.sure==='low'?'low':'high',on:!!k&&amount>0&&signed&&!gpay}});
@@ -421,7 +421,7 @@ ${table}`;
   const sig=S.ph.filter(x=>x.signed&&x.amount>0).length,on=S.ph.filter(x=>x.on).length;
   $('#phMsg').textContent=S.ph.length?`Page ${clean(res?.pageDate)||''}: ${S.ph.length} rows with amounts, ${sig} signed. Ticked ${on} (signed and matched). Check each name and amount against the register. Rows marked "choose party" need you to pick the account.`+(clean(res?.note)?' Note: '+clean(res.note).slice(0,200):''):'No rows with amounts found. Take the photo straight on, with names and amounts on the same page.';
  }catch(err){
-  $('#phMsg').textContent=err.code==='cancelled'?'Cancelled.':err.code==='no_key'?'Photo reading is off: add your Gemini API key in Settings, or type the parties below.':err.code==='bad_key'?'The Gemini API key was refused. Check it in Settings.':err.code==='offline'?'Could not reach Gemini. Check the internet connection.':err.code==='rate_limited'?'Too many requests right now. Try again in a little while.':err.code==='image_rejected'?'That photo could not be read. Try a JPEG or PNG photo.':err.code==='invalid_json'?'Could not understand the reply. Try again with a clearer photo.':'Could not read the photo ('+(err.code||'error')+(err.message&&err.code==='upstream_error'?': '+err.message:'')+'). Try again.';
+  $('#phMsg').textContent=err.code==='cancelled'?'Cancelled.':err.code==='no_key'?'Photo reading is off: add your Gemini API key in Settings, or type the parties below.':err.code==='bad_key'?'The Gemini API key was refused. Check it in Settings.':err.code==='offline'?'Could not reach Gemini. Check the internet connection.':err.code==='rate_limited'||/high demand|overloaded|unavailable/i.test(err.message||'')?'Google\'s Gemini is very busy right now (their side, not the app). Wait a minute and try again, or type the parties in below.':err.code==='image_rejected'?'That photo could not be read. Try a JPEG or PNG photo.':err.code==='invalid_json'?'Could not understand the reply. Try again with a clearer photo.':'Could not read the photo ('+(err.code||'error')+(err.message&&err.code==='upstream_error'?': '+err.message:'')+'). Try again.';
  }
 });
 
@@ -685,16 +685,17 @@ async function toB64(file){
  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));const buf=new Uint8Array(await blob.arrayBuffer());let s='';for(let i=0;i<buf.length;i+=32768)s+=String.fromCharCode(...buf.subarray(i,i+32768));return btoa(s);
 }
 const cancelled=()=>{const x=new Error('cancelled');x.code='cancelled';return x};
-let FAST=true;
+let FAST=true,BUSY=null;
 SAMPLE={json:async(prompt,{images,signal}={})=>{
  const key=getKey();if(!key){const x=new Error('no key');x.code='no_key';throw x}
  const image=await toB64(images[0]);if(signal?.aborted)throw cancelled();
  const tryModels=[...new Set([GEMMODEL,'gemini-3.5-flash','gemini-3.5-flash-lite','gemini-flash-latest'])];let r;
  const call=(mdl,fast)=>fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(mdl)+':generateContent',{method:'POST',signal,headers:{'x-goog-api-key':key,'content-type':'application/json'},
   body:JSON.stringify({contents:[{role:'user',parts:[{inline_data:{mime_type:'image/jpeg',data:image}},{text:prompt+'\n\nReply with only the JSON, no other text.'}]}],generationConfig:{responseMimeType:'application/json',...(fast?{thinkingConfig:{thinkingLevel:'low'}}:{})}})});
- for(const mdl of tryModels){try{r=await call(mdl,FAST!==false);if(r.status===400&&FAST!==false){const t=await r.clone().text();if(/thinking/i.test(t)){FAST=false;r=await call(mdl,false)}}}
+ const busy=s=>s===404||s===429||s===500||s===503||s===504;const wait=ms=>new Promise((ok,no)=>{const t=setTimeout(ok,ms);signal?.addEventListener('abort',()=>{clearTimeout(t);no(cancelled())},{once:true})});
+ let round=0;for(const mdl of [...tryModels,...tryModels]){if(round++===tryModels.length){BUSY?.('Gemini is busy. Trying again in 5 s…');await wait(5000)}try{r=await call(mdl,FAST!==false);if(r.status===400&&FAST!==false){const t=await r.clone().text();if(/thinking/i.test(t)){FAST=false;r=await call(mdl,false)}}}
  catch(e){if(signal?.aborted)throw cancelled();const x=new Error('No internet?');x.code='offline';throw x}
-  if(r.status!==404)break}
+  if(!busy(r.status))break;if(r.status!==404)BUSY?.('Gemini is busy, trying another model…')}
  const j=await r.json().catch(()=>({}));
  if(!r.ok){const msg=j?.error?.message||r.statusText;const x=new Error(msg);x.code=(r.status===400&&/api key/i.test(msg))||r.status===401||r.status===403?'bad_key':r.status===429?'rate_limited':'upstream_error';throw x}
  const text=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');const m=text.match(/\{[\s\S]*\}/);
