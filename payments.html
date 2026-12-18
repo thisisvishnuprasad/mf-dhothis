@@ -406,10 +406,10 @@ Use "sure":"low" when the name or amount is hard to read.
 Account list (n | name | nickname/note):
 ${table}`;
  $('#phPanel').classList.remove('hidden');$('#phTable tbody').innerHTML='';$('#phAddMsg').textContent='';
- $('#phMsg').textContent='Reading the photo… this can take up to a minute.';
+ const t0=Date.now(),tick=setInterval(()=>{$('#phMsg').textContent='Reading the photo… '+Math.round((Date.now()-t0)/1000)+' s'},1000);$('#phMsg').textContent='Reading the photo…';
  phCtl=new AbortController();
  try{
-  const res=await SAMPLE.json(prompt,{images:[f],signal:phCtl.signal,cache:false});
+  let res;try{res=await SAMPLE.json(prompt,{images:[f],signal:phCtl.signal,cache:false})}finally{clearInterval(tick)}
   const rows=Array.isArray(res?.rows)?res.rows:[];
   S.ph=rows.map(x=>{const n=Number(x?.n),k=Number.isInteger(n)&&n>=1&&n<=list.length?list[n-1][0]:'';const amount=Number(String(x?.amount??'').replace(/[^0-9.]/g,''))||0;const signed=!!x?.signed,gpay=!!x?.gpay;
    return {written:clean(x?.written).slice(0,80),amount,key:k,signed,gpay,sure:x?.sure==='low'?'low':'high',on:!!k&&amount>0&&signed&&!gpay}});
@@ -680,17 +680,19 @@ $('#apiSave').addEventListener('click',async()=>{const k=clean($('#apiKey').valu
  try{await fs.collection(COL.settings).doc('gemini').set({key:k,model:GEMMODEL,savedAt:Date.now()});$('#apiKey').value='';$('#apiMsg').textContent='Saved.'}catch(err){$('#apiMsg').textContent='Not saved ('+(err.code||err.message)+').'}});
 $('#apiDel').addEventListener('click',async()=>{try{await fs.collection(COL.settings).doc('gemini').delete();$('#apiMsg').textContent='Removed.'}catch(err){$('#apiMsg').textContent='Not removed ('+(err.code||err.message)+').'}});
 async function toB64(file){
- const img=await createImageBitmap(file);const m=1800,sc=Math.min(1,m/Math.max(img.width,img.height));
+ const img=await createImageBitmap(file);const m=1600,sc=Math.min(1,m/Math.max(img.width,img.height));
  const c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));const buf=new Uint8Array(await blob.arrayBuffer());let s='';for(let i=0;i<buf.length;i+=32768)s+=String.fromCharCode(...buf.subarray(i,i+32768));return btoa(s);
 }
 const cancelled=()=>{const x=new Error('cancelled');x.code='cancelled';return x};
+let FAST=true;
 SAMPLE={json:async(prompt,{images,signal}={})=>{
  const key=getKey();if(!key){const x=new Error('no key');x.code='no_key';throw x}
  const image=await toB64(images[0]);if(signal?.aborted)throw cancelled();
  const tryModels=[...new Set([GEMMODEL,'gemini-3.5-flash','gemini-3.5-flash-lite','gemini-flash-latest'])];let r;
- for(const mdl of tryModels){try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(mdl)+':generateContent',{method:'POST',signal,headers:{'x-goog-api-key':key,'content-type':'application/json'},
-  body:JSON.stringify({contents:[{role:'user',parts:[{inline_data:{mime_type:'image/jpeg',data:image}},{text:prompt+'\n\nReply with only the JSON, no other text.'}]}],generationConfig:{responseMimeType:'application/json'}})})}
+ const call=(mdl,fast)=>fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(mdl)+':generateContent',{method:'POST',signal,headers:{'x-goog-api-key':key,'content-type':'application/json'},
+  body:JSON.stringify({contents:[{role:'user',parts:[{inline_data:{mime_type:'image/jpeg',data:image}},{text:prompt+'\n\nReply with only the JSON, no other text.'}]}],generationConfig:{responseMimeType:'application/json',...(fast?{thinkingConfig:{thinkingLevel:'low'}}:{})}})});
+ for(const mdl of tryModels){try{r=await call(mdl,FAST!==false);if(r.status===400&&FAST!==false){const t=await r.clone().text();if(/thinking/i.test(t)){FAST=false;r=await call(mdl,false)}}}
  catch(e){if(signal?.aborted)throw cancelled();const x=new Error('No internet?');x.code='offline';throw x}
   if(r.status!==404)break}
  const j=await r.json().catch(()=>({}));
