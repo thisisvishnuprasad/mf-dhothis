@@ -30,10 +30,15 @@ Every phone that signs in sees the same stock, kept in your own free Google Fire
 ## Using it
 
 - **Sell:** tap **Scan QR label**. The camera opens live; hold a label inside the box and the item opens.
-  Type the count, customer and rate, then save. **Customer return** puts pieces back into stock.
+  Type the count, customer and rate, then save.
+- **Sample:** pieces given free to a party. Stock goes down, but it is not counted as a sale.
+- **Return:** pieces coming back from a party. They go back into stock and their amount is taken off sales.
+  Tick the sample box when the pieces coming back were samples (stock only, no money).
 - **Phone camera:** labels printed from this website hold its address, so the phone's own camera app
   opens the item on the website too.
 - **Purchase:** a new item gets its own QR. Print its labels as a PDF at 100% / actual size.
+- **Sample received:** on the Purchase screen, tap **Sample received** to note a sample from a supplier or weaver.
+  It is only noted (Report > Samples received); it is not added to stock or purchases.
 - **Stock, Report, Excel:** stock left per item, sales by customer, item and day, and an Excel download.
 - If the internet drops, the website keeps working on that phone and saves when it is back online.
 
