@@ -108,6 +108,14 @@ section[hidden]{display:none}
 .tag.smp{background:#fbecc8;color:#7a520b}
 .chk{display:flex;gap:10px;align-items:flex-start;font-weight:500}.chk input{width:22px;height:22px;min-height:0;margin-top:2px;flex:none}
 .tag.low{background:var(--claret);color:#fff}
+.tag.hl{background:#dbe9e4;color:#153f38}.tag.pl{background:#e3e3f3;color:#2e2e6b}
+.tag.fab{background:#f3e9d6;color:#6b4a12}.tag.guess{border:1px dashed currentColor;background:transparent}
+.tag.amber{background:#f6d38a;color:#5c3d00}
+.num.lowc{color:var(--claret)!important}.num.ambc{color:#b7791f!important}
+.sum div.tap{cursor:pointer}.sum div.tap:hover{border-color:var(--teal)}
+.sum div.warn b{color:var(--claret)}
+#rCust tbody tr{cursor:pointer}#rCust tbody tr:hover td{background:color-mix(in srgb,var(--teal) 8%,transparent)}
+.alias{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.alias span{flex:1}
 #login{max-width:460px;margin:18px auto}
 body.out .top,body.out .hello,body.out .title,body.out #app,body.out #who{display:none}
 body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{display:none}
@@ -258,6 +266,8 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 <div><label for="bBill">Bill no. (optional)</label><input id="bBill" autocomplete="off"></div>
 <div><label for="bLabels">QR labels to print (same as quantity)</label><input id="bLabels" type="number" min="0" max="2000" step="1" value="" inputmode="numeric" required></div>
 <div><label for="bRack">Rack (optional)</label><input id="bRack" autocomplete="off"></div>
+<div><label for="bLoom">Loom</label><select id="bLoom"><option value="">From name (HL / PL)</option><option value="HL">Handloom</option><option value="PL">Powerloom</option></select></div>
+<div><label for="bFab">Fabric</label><select id="bFab"></select></div>
 <div class="full meta" id="bSmpNote" hidden>A sample we received is only noted. It is not added to stock, not counted as a purchase and has no amount.</div>
 <div class="full"><button type="submit" id="bSave" style="width:100%">Save purchase</button></div>
 </form>
@@ -267,8 +277,17 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 
 <section data-panel="stock" hidden>
 <div class="sum" id="stockSum"></div>
-<div><label for="q">Search item, rack or number</label><input id="q" type="search" autocomplete="off"></div>
+<details class="card" id="lfCard" style="margin-top:0"><summary style="cursor:pointer;font-weight:600">Stock by loom and fabric</summary><div class="scroll"><table class="rt" id="lfTbl"></table></div></details>
+<div><label for="q">Search item, other name, rack or number</label><input id="q" type="search" autocomplete="off"></div>
+<div class="grid" style="margin-top:10px">
+<div><label for="fLoom">Loom</label><select id="fLoom"><option value="">All</option><option value="HL">Handloom</option><option value="PL">Powerloom</option><option value="-">Not marked</option></select></div>
+<div><label for="fFab">Fabric</label><select id="fFab"></select></div>
+<div><label for="fRack">Rack</label><select id="fRack"></select></div>
+<div><label for="fShow">Show</label><select id="fShow"><option value="">All items</option><option value="low">Low stock only</option><option value="dead">Not sold in 90 days</option></select></div>
+<div class="full"><label for="fSort">Sort by</label><select id="fSort"><option value="name">Name A–Z</option><option value="qtyD">Stock: most first</option><option value="qtyA">Stock: least first</option><option value="valD">Stock value: highest first</option><option value="fast">Fastest selling (last 90 days)</option><option value="slow">Slowest selling (last 90 days)</option></select></div>
+</div>
 <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:400;color:var(--ink)"><input type="checkbox" id="showEmpty" style="width:auto;min-height:0"> Show items with no stock</label>
+<p class="meta" id="stockCount" style="margin:8px 0 0"></p>
 <ul class="list" id="stockList"></ul>
 <div class="card" id="itemDetail" hidden></div>
 </section>
@@ -283,7 +302,9 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 <div class="sum" id="rSum" style="margin-top:14px"></div>
 <p class="meta" style="margin-top:8px">Samples are not counted as sales. Returns are taken off: amounts below are after returns.</p>
 <h3 style="font-size:20px;margin-top:20px">By customer</h3>
+<p class="meta">Tap a customer to see the dhotis they bought.</p>
 <div class="scroll"><table class="rt" id="rCust"></table></div>
+<div class="card" id="rParty" hidden></div>
 <h3 style="font-size:20px;margin-top:20px">By item</h3>
 <div class="scroll"><table class="rt" id="rItem"></table></div>
 <h3 style="font-size:20px;margin-top:20px">By day</h3>
@@ -400,12 +421,41 @@ const avgOf = id => { const bs = buys.filter(b => b.itemId===id && !isBSmp(b)), 
 const salesAmtOf = id => billed().filter(s => s.itemId===id).reduce((a,s)=>a+Number(s.qty||0)*Number(s.rate||0),0);
 const labelsOf = id => buys.filter(b => b.itemId===id).reduce((a,b)=>a+Number(b.labels||0),0) + Number((itemById(id)||{}).extraLabels||0);
 
+/* loom: set on the item, else read from the name (HL = handloom, PL = powerloom) */
+const LOOM = {HL:"Handloom", PL:"Powerloom"};
+const loomFromName = n => { const s = " " + norm(n).replace(/[^A-Z0-9]+/g," ") + " "; return / (HL|HANDLOOM|HAND LOOM) /.test(s) ? "HL" : / (PL|POWERLOOM|POWER LOOM) /.test(s) ? "PL" : ""; };
+const loomOf = it => (it && it.loom) || loomFromName(it && it.name);
+/* fabric: set once per item; until then a guess from the name is shown with a dashed tag */
+const FABRICS = ["Cotton","Silk","Bamboo","Linen","Blend"];
+const fabricGuess = n => { const s = norm(n); return /BAMBOO/.test(s) ? "Bamboo" : /LINEN/.test(s) ? "Linen" : /SILK/.test(s) ? "Silk" : /COTTON/.test(s) ? "Cotton" : ""; };
+const fabricOf = it => it && it.fabric ? {v: it.fabric, g: false} : {v: fabricGuess(it && it.name), g: true};
+const tagsOf = it => { const l = loomOf(it), f = fabricOf(it);
+  return (l ? '<span class="tag '+l.toLowerCase()+'">'+l+'</span>' : '') + (f.v ? '<span class="tag fab'+(f.g?' guess':'')+'" title="'+(f.g?'Guessed from the name, please check':'')+'">'+esc(f.v)+(f.g?'?':'')+'</span>' : ''); };
+/* low stock: each item can have a minimum; red = none left, amber = at or below the minimum */
+const minOf = it => Number((it && it.minStock) || 0);
+const lowLevel = (it, left) => { const m = minOf(it); if (!m) return ""; return left <= 0 ? "red" : left <= m ? "amber" : ""; };
+/* selling speed and dead stock */
+const DAY = 86400000;
+const daysAgo = n => ymd(new Date(Date.now() - n*DAY));
+const soldSince = (id, d) => billed().filter(s => s.itemId===id && kindOf(s)==="sale" && (s.date||"") >= d).reduce((a,s)=>a+Number(s.qty||0),0);
+const firstIn = id => buys.filter(b => b.itemId===id && !isBSmp(b)).reduce((m,b)=>!m || (b.date||"") < m ? b.date : m, "");
+const isDead = (id, left) => { if (left <= 0) return false; const d90 = daysAgo(90), f = firstIn(id); return !!f && f < d90 && soldSince(id, d90) === 0; };
+/* other names: the same dhoti sold under another name to a party, e.g. CP 22 sold as CPCH to Pothys */
+const aliasesOf = it => (it && Array.isArray(it.aliases)) ? it.aliases.filter(a => a && a.name) : [];
+const itemByAlias = n => { const k = norm(n); return k ? items.find(i => aliasesOf(i).some(a => norm(a.name)===k)) : null; };
+const soldAsFor = (it, cust) => { const c = norm(cust), al = aliasesOf(it); return (c && al.find(a => norm(a.party)===c)) || null; };
+
 const fillLists = () => {
   const uniq = a => [...new Set(a.filter(Boolean).map(s=>String(s).trim()))].sort((a,b)=>a.localeCompare(b));
   $("#custList").innerHTML = uniq([...PARTIES, ...sales.map(s=>s.customer)]).map(v=>'<option value="'+esc(v)+'">').join("");
   $("#supList").innerHTML = uniq(["Opening stock", ...buys.map(b=>b.supplier)]).map(v=>'<option value="'+esc(v)+'">').join("");
   $("#itemList").innerHTML = uniq(items.map(i=>i.name)).map(v=>'<option value="'+esc(v)+'">').join("");
+  const rk = $("#fRack"), rv = rk.value, racks = uniq(items.map(i=>i.rack));
+  rk.innerHTML = '<option value="">All racks</option>' + racks.map(r=>'<option value="'+esc(r)+'">'+esc(r)+'</option>').join("") + '<option value="-">No rack</option>';
+  rk.value = [...rk.options].some(o=>o.value===rv) ? rv : "";
 };
+$("#fFab").innerHTML = '<option value="">All</option>' + FABRICS.map(f=>'<option>'+f+'</option>').join("") + '<option value="-">Not set yet (incl. guessed)</option>';
+$("#bFab").innerHTML = '<option value="">Not set</option>' + FABRICS.map(f=>'<option>'+f+'</option>').join("");
 
 const renderAll = () => {
   if (!allReady()) return;
@@ -500,7 +550,7 @@ const openItem = (id, quiet) => {
   const it = itemById(id);
   if (!it) { msg($("#scanMsg"), "Item not found. Check the label, or add it in Purchase first.", false); $("#sellCard").hidden = true; current = null; return; }
   current = it; const left = leftOf(id), last = buys.filter(b=>b.itemId===id && !isBSmp(b)).sort((a,b)=>(b.ts||0)-(a.ts||0))[0];
-  $("#sellItem").innerHTML = '<div><div class="code">No. '+esc(no(id))+(it.rack?' · Rack '+esc(it.rack):'')+'</div><h3>'+esc(it.name)+'</h3><div class="meta">Avg purchase rate '+esc(money(avgOf(id)))+(last?' · last bought from '+esc(last.supplier)+' on '+esc(last.date):'')+'</div></div><div class="left">'+esc(num(left))+'<small>in stock</small></div>';
+  $("#sellItem").innerHTML = '<div><div class="code">No. '+esc(no(id))+(it.rack?' · Rack '+esc(it.rack):'')+'</div><h3>'+esc(it.name)+tagsOf(it)+'</h3>'+(aliasesOf(it).length?'<div class="meta">Also sold as '+aliasesOf(it).map(a=>esc(a.name)+(a.party?' ('+esc(a.party)+')':'')).join(', ')+'</div>':'')+'<div class="meta">Avg purchase rate '+esc(money(avgOf(id)))+(last?' · last bought from '+esc(last.supplier)+' on '+esc(last.date):'')+'</div></div><div class="left'+({red:' lowc',amber:' ambc'}[lowLevel(it,left)]||'')+'">'+esc(num(left))+'<small>in stock'+(minOf(it)?' · min '+esc(num(minOf(it))):'')+'</small></div><div class="meta" id="sAs" style="grid-column:1/-1"></div>';
   $("#sellCard").hidden = false;
   if (!quiet) { setMode("sale"); $("#scanMsg").innerHTML = ""; $("#sellMsg").innerHTML = ""; $("#sQty").value = ""; delete $("#sRate").dataset.typed; $("#sRate").value = ""; suggestRate(); show("sell"); $("#sellCard").scrollIntoView({block:"start",behavior:"smooth"}); setTimeout(()=>$("#sQty").focus(), 300); }
 };
@@ -530,6 +580,8 @@ const suggestRate = () => {
   const same = sales.filter(s => s.itemId===current.id && kindOf(s)==="sale").sort((a,b)=>(b.ts||0)-(a.ts||0));
   const hit = (cust && same.find(s => norm(s.customer)===cust)) || same[0];
   if (hit && !$("#sRate").dataset.typed) $("#sRate").value = hit.rate;
+  const as = soldAsFor(current, $("#sCust").value), el = $("#sAs");
+  if (el) el.innerHTML = as ? 'Billed to this party as <b>'+esc(as.name)+'</b>' : '';
   updTotal();
 };
 const updTotal = () => {
@@ -547,10 +599,10 @@ const openFromCode = text => {
   const t = String(text).trim();
   let m = t.match(/item-(\d+)/i) || t.match(/^(\d+)$/);
   if (m) return openItem("item-" + String(parseInt(m[1],10)).padStart(4,"0"));
-  const it = itemByName(t);
+  const it = itemByName(t) || itemByAlias(t);
   if (it) return openItem(it.id);
   /* part of the name, any case, spaces ignored: open it when only one item matches */
-  const sq = squash(t), hits = sq ? items.filter(i => squash(i.name).includes(sq)) : [];
+  const sq = squash(t), hits = sq ? items.filter(i => squash(i.name).includes(sq) || aliasesOf(i).some(a => squash(a.name).includes(sq))) : [];
   if (hits.length === 1) return openItem(hits[0].id);
   if (hits.length > 1) return msg($("#scanMsg"), hits.length + " items match \u201c" + t + "\u201d. Pick one from the list that opens as you type.", false);
   msg($("#scanMsg"), "No item matches that. Pick it from the list, or add it in Purchase.", false);
@@ -593,7 +645,8 @@ $("#sellForm").addEventListener("submit", async e => {
   delete $("#sSave").dataset.ok;
   const ts = Date.now(), id = "s" + ts + Math.random().toString(36).slice(2,6);
   /* returns are saved with minus pieces, so stock and reports net them out; samples have rate 0 and are left out of sales totals */
-  const rec = {id, kind, itemId: current.id, item: current.name, buyRate: Math.round(avgOf(current.id)*100)/100, qty: ret ? -qty : qty, rate, ret, customer: who, date: $("#sDate").value, bill: $("#sBill").value.trim(), firm: $("#sFirm").value, ts};
+  const as = soldAsFor(current, who);
+  const rec = {id, kind, itemId: current.id, item: current.name, soldAs: as ? as.name : "", buyRate: Math.round(avgOf(current.id)*100)/100, qty: ret ? -qty : qty, rate, ret, customer: who, date: $("#sDate").value, bill: $("#sBill").value.trim(), firm: $("#sFirm").value, ts};
   try { localStorage.setItem("mf.firm", rec.firm); } catch {}
   const btn = e.submitter; if (btn) btn.disabled = true;
   try { await db.doc("sales/"+id).set(rec);
@@ -614,7 +667,7 @@ const armDelete = async (b, path) => {
 
 const renderToday = () => {
   const t = today(), list = sales.filter(s => s.date===t).sort((a,b)=>(b.ts||0)-(a.ts||0));
-  $("#todaySales").innerHTML = list.length ? list.map(s => '<li><div><b>'+esc(s.item)+'</b>'+kindTag(s)+'<div class="meta">'+esc(s.customer)+(s.firm==="MANJU"?' · Manju Fabrics':'')+' · '+esc(num(Math.abs(s.qty)))+(isSmp(s)?' pcs':' × '+esc(money(s.rate)))+'</div></div><div class="num">'+(isSmp(s)?'<span class="meta">no amount</span>':esc(money(s.qty*s.rate)))+'<div><button class="ghost" data-del="sales/'+esc(s.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("")
+  $("#todaySales").innerHTML = list.length ? list.map(s => '<li><div><b>'+esc(s.item)+'</b>'+(s.soldAs?' <span class="meta">as '+esc(s.soldAs)+'</span>':'')+kindTag(s)+'<div class="meta">'+esc(s.customer)+(s.firm==="MANJU"?' · Manju Fabrics':'')+' · '+esc(num(Math.abs(s.qty)))+(isSmp(s)?' pcs':' × '+esc(money(s.rate)))+'</div></div><div class="num">'+(isSmp(s)?'<span class="meta">no amount</span>':esc(money(s.qty*s.rate)))+'<div><button class="ghost" data-del="sales/'+esc(s.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("")
     : '<li><span class="meta">Nothing yet today.</span></li>';
 };
 
@@ -624,10 +677,14 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-del]
 /* item names are saved in capitals, ending in DHOTHI if the name has no DHOTHI in it */
 const fixName = s => { let n = String(s||"").trim().replace(/\s+/g," ").toUpperCase(); if (n && !/DHOTH?I|DHODHI|DHOTHY/.test(n)) n += " DHOTHI"; return n; };
 const buyHint = () => {
-  const fx = fixName($("#bItem").value), it = itemByName(fx);
+  const fx = fixName($("#bItem").value), it = itemByName(fx) || itemByAlias($("#bItem").value);
   $("#bHint").textContent = !$("#bItem").value.trim() ? "" : it ? "Existing item " + it.name + " (No. " + no(it.id) + "), " + leftOf(it.id) + " in stock. Same QR as before." : "New item, will be saved as " + fx + ". It will get its own QR code.";
   if (it && it.rack && !$("#bRack").value) $("#bRack").placeholder = it.rack;
+  if (it) { $("#bLoom").value = it.loom || ""; $("#bFab").value = it.fabric || ""; }
+  else if ($("#bItem").value.trim() && !$("#bFab").dataset.typed) { $("#bFab").value = fabricGuess(fx); }
+  const l = loomFromName(fx); $("#bLoom").options[0].textContent = l ? "From name: " + LOOM[l] : "From name (HL / PL)";
 };
+$("#bFab").addEventListener("change", () => $("#bFab").dataset.typed = "1");
 $("#bItem").addEventListener("input", buyHint);
 let bMode = "buy";
 const setBMode = m => {
@@ -651,49 +708,115 @@ $("#buyForm").addEventListener("submit", async e => {
   const btn = e.submitter; if (btn) btn.disabled = true;
   try {
     const name = fixName($("#bItem").value), rack = $("#bRack").value.trim();
-    let it = itemByName(name), isNew = !it;
+    let it = itemByName(name) || itemByAlias($("#bItem").value), isNew = !it;
+    const loom = $("#bLoom").value, fabric = $("#bFab").value;
     if (isNew) {
       let n = items.reduce((m,i)=>Math.max(m, parseInt(no(i.id),10)||0), 0) + 1, id;
       for (;;) { id = "item-" + String(n).padStart(4,"0"); const s = await db.doc("items/"+id).get(); if (!s.exists) break; n++; }
-      it = {id, name, rack, extraLabels: 0, ts: Date.now()};
+      it = {id, name, rack, loom, fabric, extraLabels: 0, ts: Date.now()};
       await db.doc("items/"+id).set(it);
-    } else if (rack && rack !== it.rack) { await db.doc("items/"+it.id).update({rack}); it = {...it, rack}; }
+    } else {
+      const up = {};
+      if (rack && rack !== it.rack) up.rack = rack;
+      if (loom !== (it.loom||"")) up.loom = loom;
+      if (fabric && fabric !== (it.fabric||"")) up.fabric = fabric;
+      if (Object.keys(up).length) { await db.doc("items/"+it.id).update(up); it = {...it, ...up}; }
+    }
     const ts = Date.now(), bid = "b" + ts + Math.random().toString(36).slice(2,6), labels = parseInt($("#bLabels").value,10)||0;
     const sm = bMode === "sample", bq = parseInt($("#bQty").value,10);
     await db.doc("buys/"+bid).set({id: bid, kind: sm ? "sample" : "buy", itemId: it.id, item: it.name, supplier: $("#bSup").value.trim(), qty: bq, rate: sm ? 0 : Number($("#bRate").value), date: $("#bDate").value, bill: $("#bBill").value.trim(), labels, ts});
     msg($("#buyMsg"), (sm ? "Sample noted: " + bq + " × " + it.name + " from " + $("#bSup").value.trim() + ". " : "") + (isNew ? "New item saved as No. " + no(it.id) + "." + (labels > 0 ? " Download its QR labels below." : "") : sm ? "Not added to stock or purchases." : "Added to " + it.name + ". Stock updated."), true);
     if (labels > 0) { $("#labelCard").innerHTML = labelHtml(it, labels); $("#labelCard").hidden = false; bindPdf(it, bid); $("#labelCard").scrollIntoView({block:"start",behavior:"smooth"}); }
     else $("#labelCard").hidden = true;
-    ["#bItem","#bQty","#bRate","#bBill","#bRack"].forEach(s=>$(s).value=""); delete $("#bLabels").dataset.typed; $("#bLabels").value = ""; $("#bHint").textContent = "";
+    ["#bItem","#bQty","#bRate","#bBill","#bRack","#bLoom","#bFab"].forEach(s=>$(s).value=""); delete $("#bFab").dataset.typed; delete $("#bLabels").dataset.typed; $("#bLabels").value = ""; $("#bHint").textContent = "";
   } catch(err) { msg($("#buyMsg"), "Not saved. Check your connection and try again.", false); }
   if (btn) btn.disabled = false;
 });
 
 /* stock */
 const renderStock = () => {
-  const q = $("#q").value.trim().toLowerCase(), all = $("#showEmpty").checked;
-  const rows = items.map(i => ({...i, left: leftOf(i.id)})).filter(i => (all || i.left>0) && (!q || (i.name+" "+(i.rack||"")+" "+no(i.id)).toLowerCase().includes(q))).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
-  const live = items.map(i=>({...i,left:leftOf(i.id)})).filter(i=>i.left>0);
+  const q = squash($("#q").value), all = $("#showEmpty").checked, fl = $("#fLoom").value, ff = $("#fFab").value, fr = $("#fRack").value, fsh = $("#fShow").value, so = $("#fSort").value;
+  const d90 = daysAgo(90);
+  const base = items.map(i => { const left = leftOf(i.id); return {...i, left, low: lowLevel(i, left), dead: isDead(i.id, left), sp: soldSince(i.id, d90), val: left*avgOf(i.id)}; });
+  const live = base.filter(i => i.left > 0);
   const soldAll = billed().reduce((a,s)=>a+Number(s.qty||0),0), amtAll = billed().reduce((a,s)=>a+Number(s.qty||0)*Number(s.rate||0),0);
-  $("#stockSum").innerHTML = '<div><b>'+num(live.reduce((a,i)=>a+i.left,0))+'</b><span>pieces in stock</span></div><div><b>'+money(live.reduce((a,i)=>a+i.left*avgOf(i.id),0))+'</b><span>stock value at cost</span></div><div><b>'+num(live.length)+'</b><span>items in stock</span></div>'
-    + '<div><b>'+num(soldAll)+'</b><span>pieces sold</span></div><div><b>'+money(amtAll)+'</b><span>sales amount</span></div><div><b>'+num(items.length)+'</b><span>items with QR</span></div>';
-  $("#stockList").innerHTML = rows.length ? rows.map(i => '<li data-item="'+esc(i.id)+'" style="cursor:pointer"><div><b>'+esc(i.name)+'</b><span class="tag">No. '+esc(no(i.id))+'</span>'+'<div class="meta">'+(i.rack?'Rack '+esc(i.rack)+' · ':'')+'avg cost '+esc(money(avgOf(i.id)))+'</div><div class="meta">Sold <b>'+esc(num(soldOf(i.id)))+'</b> · sales <b>'+esc(money(salesAmtOf(i.id)))+'</b></div></div><div class="num" style="font-size:22px;color:var(--teal)">'+esc(num(i.left))+'<div class="meta" style="font-weight:400">in stock</div></div></li>').join("")
+  const lowN = base.filter(i => i.low).length, deadL = base.filter(i => i.dead), hl = live.filter(i=>loomOf(i)==="HL").reduce((a,i)=>a+i.left,0), pl = live.filter(i=>loomOf(i)==="PL").reduce((a,i)=>a+i.left,0);
+  $("#stockSum").innerHTML = '<div><b>'+num(live.reduce((a,i)=>a+i.left,0))+'</b><span>pieces in stock</span></div><div><b>'+money(live.reduce((a,i)=>a+i.val,0))+'</b><span>stock value at cost</span></div><div><b>'+num(live.length)+'</b><span>items in stock</span></div>'
+    + '<div><b>'+num(soldAll)+'</b><span>pieces sold</span></div><div><b>'+money(amtAll)+'</b><span>sales amount</span></div>'
+    + '<div class="tap'+(lowN?' warn':'')+'" data-show="low" role="button" tabindex="0"><b>'+num(lowN)+'</b><span>low stock items'+(items.some(minOf)?'':' (set a minimum on an item)')+'</span></div>'
+    + '<div><b style="font-size:20px">HL '+num(hl)+'<br>PL '+num(pl)+'</b><span>pieces by loom'+(live.length && hl+pl < live.reduce((a,i)=>a+i.left,0) ? ' · '+num(live.reduce((a,i)=>a+i.left,0)-hl-pl)+' not marked' : '')+'</span></div>'
+    + '<div class="tap'+(deadL.length?' warn':'')+'" data-show="dead" role="button" tabindex="0"><b>'+num(deadL.length)+'</b><span>items not sold in 90 days · '+money(deadL.reduce((a,i)=>a+i.val,0))+'</span></div>';
+  /* loom x fabric summary (pieces in stock and value at cost) */
+  const lf = new Map();
+  for (const i of live) { const k = (LOOM[loomOf(i)]||"Loom not marked") + "|" + (fabricOf(i).v||"Fabric not set"); const g = lf.get(k) || {k, pcs:0, val:0, n:0}; g.pcs += i.left; g.val += i.val; g.n++; lf.set(k, g); }
+  const lfl = [...lf.values()].sort((a,b)=>b.pcs-a.pcs);
+  $("#lfTbl").innerHTML = '<thead><tr><th>Loom · fabric</th><th>Items</th><th>Pcs</th><th>Value at cost</th></tr></thead><tbody>' + (lfl.length ? lfl.map(g => { const [l,f] = g.k.split("|"); return '<tr><td>'+esc(l)+' · '+esc(f)+'</td><td>'+num(g.n)+'</td><td>'+num(g.pcs)+'</td><td>'+money(g.val)+'</td></tr>'; }).join("") : '<tr><td colspan="4" class="meta">No stock yet.</td></tr>') + '</tbody>'
+    + '<tfoot><tr><td colspan="4" class="meta" style="font-weight:400">Fabric guessed from the name counts until you set it on the item.</td></tr></tfoot>';
+  const rows = base.filter(i => (all || i.left>0 || fsh==="low")
+      && (!q || squash(i.name+" "+(i.rack||"")+" "+no(i.id)+" "+aliasesOf(i).map(a=>a.name).join(" ")).includes(q))
+      && (!fl || (fl==="-" ? !loomOf(i) : loomOf(i)===fl))
+      && (!ff || (ff==="-" ? !i.fabric : fabricOf(i).v===ff))
+      && (!fr || (fr==="-" ? !i.rack : String(i.rack||"").trim()===fr))
+      && (!fsh || (fsh==="low" ? !!i.low : i.dead)));
+  const cmp = {name:(a,b)=>String(a.name).localeCompare(String(b.name)), qtyD:(a,b)=>b.left-a.left, qtyA:(a,b)=>a.left-b.left, valD:(a,b)=>b.val-a.val, fast:(a,b)=>b.sp-a.sp||b.left-a.left, slow:(a,b)=>a.sp-b.sp||b.left-a.left}[so] || ((a,b)=>0);
+  rows.sort((a,b)=>cmp(a,b) || String(a.name).localeCompare(String(b.name)));
+  $("#stockCount").textContent = rows.length + " item" + (rows.length!==1?"s":"") + " · " + num(rows.reduce((a,i)=>a+Math.max(0,i.left),0)) + " pcs · " + money(rows.reduce((a,i)=>a+Math.max(0,i.val),0)) + " at cost";
+  $("#stockList").innerHTML = rows.length ? rows.map(i => '<li data-item="'+esc(i.id)+'" style="cursor:pointer"><div><b>'+esc(i.name)+'</b><span class="tag">No. '+esc(no(i.id))+'</span>'+tagsOf(i)+(i.low?'<span class="tag '+(i.low==="red"?"low":"amber")+'">'+(i.low==="red"?"Out of stock":"Low stock")+'</span>':'')+(i.dead?'<span class="tag amber">No sale 90 days</span>':'')
+      +'<div class="meta">'+(i.rack?'Rack '+esc(i.rack)+' · ':'')+'avg cost '+esc(money(avgOf(i.id)))+(aliasesOf(i).length?' · also '+aliasesOf(i).map(a=>esc(a.name)).join(", "):'')+'</div><div class="meta">Sold <b>'+esc(num(soldOf(i.id)))+'</b> · sales <b>'+esc(money(salesAmtOf(i.id)))+'</b> · last 90 days <b>'+esc(num(i.sp))+'</b></div></div>'
+      +'<div class="num'+({red:' lowc',amber:' ambc'}[i.low]||'')+'" style="font-size:22px;color:var(--teal)">'+esc(num(i.left))+'<div class="meta" style="font-weight:400">in stock'+(minOf(i)?'<br>min '+esc(num(minOf(i))):'')+'</div></div></li>').join("")
     : '<li><span class="meta">'+(items.length?"Nothing matches.":"No items yet. Add a purchase first.")+'</span></li>';
 };
+["#fLoom","#fFab","#fRack","#fShow","#fSort"].forEach(x => $(x).addEventListener("change", renderStock));
+$("#stockSum").addEventListener("click", e => { const t = e.target.closest("[data-show]"); if (!t) return; $("#fShow").value = $("#fShow").value===t.dataset.show ? "" : t.dataset.show; renderStock(); $("#fShow").scrollIntoView({block:"center",behavior:"smooth"}); });
+$("#stockSum").addEventListener("keydown", e => { if ((e.key==="Enter"||e.key===" ") && e.target.closest("[data-show]")) { e.preventDefault(); e.target.click(); } });
 $("#q").addEventListener("input", renderStock); $("#showEmpty").addEventListener("change", renderStock);
 $("#stockList").addEventListener("click", e => { const li = e.target.closest("[data-item]"); if (li) openDetail(li.dataset.item); });
-const openDetail = itemId => {
+/* item details: loom, fabric, minimum stock and other selling names */
+const detailEdit = it => { const ln = loomFromName(it.name), fg = fabricGuess(it.name);
+  return '<div class="card" style="margin:16px 0 0"><h3 style="font-size:18px">Item details</h3><div class="grid" style="margin-top:10px">'
+  + '<div><label for="eLoom">Loom</label><select id="eLoom"><option value="">'+(ln?'From name: '+LOOM[ln]:'Not marked')+'</option><option value="HL"'+(it.loom==="HL"?' selected':'')+'>Handloom</option><option value="PL"'+(it.loom==="PL"?' selected':'')+'>Powerloom</option></select></div>'
+  + '<div><label for="eFab">Fabric</label><select id="eFab"><option value="">Not set'+(fg?' (looks like '+fg+')':'')+'</option>'+FABRICS.map(f=>'<option'+(it.fabric===f?' selected':'')+'>'+f+'</option>').join("")+'</select></div>'
+  + '<div><label for="eMin">Low stock below (minimum)</label><input id="eMin" type="number" min="0" step="1" inputmode="numeric" value="'+esc(minOf(it)||"")+'" placeholder="No minimum"></div>'
+  + '<div style="align-self:end"><button type="button" id="eSave" style="width:100%">Save details</button></div></div><div id="eMsg"></div>'
+  + '<h3 style="font-size:16px;margin-top:16px">Other names for this dhoti</h3><p class="meta">When a party\u2019s bill uses another name (e.g. CPCH for Pothys), add it here. Searching that name opens this item, and the sale screen shows the name to bill.</p>'
+  + '<div id="eAl">' + (aliasesOf(it).length ? aliasesOf(it).map((a,k)=>'<div class="alias"><span><b>'+esc(a.name)+'</b>'+(a.party?' <span class="meta">for '+esc(a.party)+'</span>':' <span class="meta">any party</span>')+'</span><button type="button" class="ghost" data-alias-del="'+k+'" '+smallBtn+'>Remove</button></div>').join("") : '<p class="meta">None yet.</p>') + '</div>'
+  + '<div class="grid" style="margin-top:8px"><div><label for="eAN">Other name</label><input id="eAN" autocomplete="off" placeholder="e.g. CPCH"></div><div><label for="eAP">For party (optional)</label><input id="eAP" autocomplete="off" placeholder="Any party"></div>'
+  + '<div class="full"><button type="button" class="ghost" id="eAdd" style="width:100%">+ Add other name</button></div></div><div id="eAMsg"></div></div>';
+};
+const bindEdit = it => {
+  suggest($("#eAP"), () => uniqNames([...PARTIES, ...sales.map(s=>s.customer)]).map(c => ({label:c})));
+  $("#eSave").addEventListener("click", async () => {
+    const up = {loom: $("#eLoom").value, fabric: $("#eFab").value, minStock: Math.max(0, parseInt($("#eMin").value,10)||0)};
+    try { await db.doc("items/"+it.id).update(up); openDetail(it.id, true); msg($("#eMsg"), "Saved.", true); } catch(e) { msg($("#eMsg"), "Not saved. Check your connection and try again.", false); }
+  });
+  $("#eAdd").addEventListener("click", async () => {
+    const name = norm($("#eAN").value), party = $("#eAP").value.trim(), cur = itemById(it.id) || it, al = aliasesOf(cur);
+    if (!name) return msg($("#eAMsg"), "Type the other name first.", false);
+    if (norm(cur.name) === name) return msg($("#eAMsg"), "That's already this item's name.", false);
+    const clash = items.find(i => i.id !== it.id && (norm(i.name) === name || aliasesOf(i).some(a => norm(a.name) === name)));
+    if (clash) return msg($("#eAMsg"), norm(clash.name) === name ? name + " is another item (No. " + no(clash.id) + "), so it can't be used here." : name + " is already an other name of " + clash.name + " (No. " + no(clash.id) + ").", false);
+    if (al.some(a => norm(a.name) === name && norm(a.party) === norm(party))) return msg($("#eAMsg"), "Already added.", false);
+    try { await db.doc("items/"+it.id).update({aliases: [...al, {name, party}]}); openDetail(it.id, true); msg($("#eAMsg"), name + " added.", true); } catch(e) { msg($("#eAMsg"), "Not saved. Check your connection and try again.", false); }
+  });
+  $("#eAl").addEventListener("click", async e => { const b = e.target.closest("[data-alias-del]"); if (!b) return;
+    if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Tap again"; b.className = "red"; return; }
+    const cur = itemById(it.id) || it, al = aliasesOf(cur).filter((_,k) => k !== +b.dataset.aliasDel);
+    try { await db.doc("items/"+it.id).update({aliases: al}); openDetail(it.id, true); } catch(err) { b.textContent = "Failed"; } });
+};
+let detailId = null;
+const openDetail = (itemId, quiet) => {
   const it = itemById(itemId); if (!it) return;
   const bs = buys.filter(b=>b.itemId===it.id).sort((a,b)=>(b.ts||0)-(a.ts||0)), ss = sales.filter(s=>s.itemId===it.id).sort((a,b)=>(b.ts||0)-(a.ts||0));
-  const d = $("#itemDetail"); d.hidden = false;
+  const d = $("#itemDetail"); d.hidden = false; detailId = it.id;
   d.innerHTML = labelHtml(it, 1)
     + '<div class="row" style="margin-top:12px"><button id="dSell">Sell, sample or return this item</button>'+(bs.length||ss.length?'':'<button class="ghost" data-del="items/'+esc(it.id)+'">Delete item</button>')+'</div>'
     + '<div class="sum" style="margin-top:14px"><div><b>'+esc(num(boughtOf(it.id)))+'</b><span>bought</span></div><div><b>'+esc(num(soldOf(it.id)))+'</b><span>sold</span></div><div><b>'+esc(money(salesAmtOf(it.id)))+'</b><span>sales amount</span></div>'+(smpOutOf(it.id)?'<div><b>'+esc(num(smpOutOf(it.id)))+'</b><span>samples with parties</span></div>':'')+'</div>'
+    + detailEdit(it)
     + '<h3 style="font-size:18px;margin-top:18px">Purchases and samples received</h3><ul class="list">' + (bs.length ? bs.map(b=>'<li><div><b>'+esc(b.supplier)+'</b>'+(isBSmp(b)?'<span class="tag smp">Sample received</span>':'')+'<div class="meta">'+esc(b.date)+(b.bill?' · bill '+esc(b.bill):'')+'</div></div><div class="num">'+esc(num(b.qty))+(isBSmp(b)?' pcs':' × '+esc(money(b.rate)))+'<div><button class="ghost" data-del="buys/'+esc(b.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("") : '<li><span class="meta">None.</span></li>') + '</ul>'
-    + '<h3 style="font-size:18px;margin-top:18px">Sales, samples and returns</h3><ul class="list">' + (ss.length ? ss.map(s=>'<li><div><b>'+esc(s.customer)+'</b>'+kindTag(s)+'<div class="meta">'+esc(s.date)+(s.bill?' · bill '+esc(s.bill):'')+'</div></div><div class="num">'+esc(num(s.qty))+(isSmp(s)?' pcs':' × '+esc(money(s.rate)))+'<div><button class="ghost" data-del="sales/'+esc(s.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("") : '<li><span class="meta">None yet.</span></li>') + '</ul>';
-  bindPdf(it, null);
+    + '<h3 style="font-size:18px;margin-top:18px">Sales, samples and returns</h3><ul class="list">' + (ss.length ? ss.map(s=>'<li><div><b>'+esc(s.customer)+'</b>'+(s.soldAs?' <span class="meta">as '+esc(s.soldAs)+'</span>':'')+kindTag(s)+'<div class="meta">'+esc(s.date)+(s.bill?' · bill '+esc(s.bill):'')+'</div></div><div class="num">'+esc(num(s.qty))+(isSmp(s)?' pcs':' × '+esc(money(s.rate)))+'<div><button class="ghost" data-del="sales/'+esc(s.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("") : '<li><span class="meta">None yet.</span></li>') + '</ul>';
+  bindPdf(it, null); bindEdit(it);
   $("#dSell").addEventListener("click", () => openItem(it.id));
-  d.scrollIntoView({block:"start",behavior:"smooth"});
+  if (!quiet) d.scrollIntoView({block:"start",behavior:"smooth"});
 };
 
 /* excel */
@@ -702,13 +825,13 @@ const renderXlSum = () => {
 };
 $("#xlBtn").addEventListener("click", async () => {
   const P = [...buys].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).map(b => ({"Date":b.date,"Type":isBSmp(b)?"Sample received":"Purchase","Item no":Number(no(b.itemId)),"Item":b.item,"Supplier":b.supplier,"Bill no":b.bill||"","Qty":Number(b.qty),"Purchase rate":Number(b.rate),"Amount":isBSmp(b)?0:Number(b.qty)*Number(b.rate),"QR labels printed":Number(b.labels||0)}));
-  const S = [...sales].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).map(s => ({"Date":s.date,"Type":KIND[kindOf(s)],"Item no":Number(no(s.itemId)),"Item":s.item,"Customer":s.customer,"Firm":s.firm==="MANJU"?"Manju Fabrics":"MF Dhothis","Bill no":s.bill||"","Qty":Number(s.qty),"Rate":Number(s.rate),"Amount":isSmp(s)?0:Number(s.qty)*Number(s.rate),"Cost value":Math.round(Number(s.qty)*Number(s.buyRate||0)*100)/100}));
-  const T = [...items].sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(i => { const av = Math.round(avgOf(i.id)*100)/100, lf = leftOf(i.id); return {"Item no":Number(no(i.id)),"Item":i.name,"Rack":i.rack||"","Purchased":boughtOf(i.id),"Samples received":smpInOf(i.id),"Sold":soldOf(i.id),"Samples with parties":smpOutOf(i.id),"Left":lf,"Avg purchase rate":av,"Stock value":Math.round(lf*av*100)/100,"Sales amount":Math.round(salesAmtOf(i.id)*100)/100,"QR labels printed":labelsOf(i.id)}; });
+  const S = [...sales].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).map(s => ({"Date":s.date,"Type":KIND[kindOf(s)],"Item no":Number(no(s.itemId)),"Item":s.item,"Sold as":s.soldAs||"","Customer":s.customer,"Firm":s.firm==="MANJU"?"Manju Fabrics":"MF Dhothis","Bill no":s.bill||"","Qty":Number(s.qty),"Rate":Number(s.rate),"Amount":isSmp(s)?0:Number(s.qty)*Number(s.rate),"Cost value":Math.round(Number(s.qty)*Number(s.buyRate||0)*100)/100}));
+  const T = [...items].sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(i => { const av = Math.round(avgOf(i.id)*100)/100, lf = leftOf(i.id); return {"Item no":Number(no(i.id)),"Item":i.name,"Loom":LOOM[loomOf(i)]||"","Fabric":i.fabric||"","Other names":aliasesOf(i).map(a=>a.name+(a.party?" ("+a.party+")":"")).join(", "),"Rack":i.rack||"","Min stock":minOf(i)||"","Purchased":boughtOf(i.id),"Samples received":smpInOf(i.id),"Sold":soldOf(i.id),"Samples with parties":smpOutOf(i.id),"Left":lf,"Avg purchase rate":av,"Stock value":Math.round(lf*av*100)/100,"Sales amount":Math.round(salesAmtOf(i.id)*100)/100,"QR labels printed":labelsOf(i.id)}; });
   const wb = XLSX.utils.book_new();
   const add = (rows, name, heads) => { const ws = XLSX.utils.json_to_sheet(rows, {header: heads}); ws["!cols"] = heads.map(h => ({wch: Math.min(40, Math.max(10, h.length+2, ...rows.map(r=>String(r[h]??"").length+2)))})); XLSX.utils.book_append_sheet(wb, ws, name); };
   add(P, "Purchases", ["Date","Type","Item no","Item","Supplier","Bill no","Qty","Purchase rate","Amount","QR labels printed"]);
-  add(S, "Sales", ["Date","Type","Item no","Item","Customer","Firm","Bill no","Qty","Rate","Amount","Cost value"]);
-  add(T, "Stock", ["Item no","Item","Rack","Purchased","Samples received","Sold","Samples with parties","Left","Avg purchase rate","Stock value","Sales amount","QR labels printed"]);
+  add(S, "Sales", ["Date","Type","Item no","Item","Sold as","Customer","Firm","Bill no","Qty","Rate","Amount","Cost value"]);
+  add(T, "Stock", ["Item no","Item","Loom","Fabric","Other names","Rack","Min stock","Purchased","Samples received","Sold","Samples with parties","Left","Avg purchase rate","Stock value","Sales amount","QR labels printed"]);
   const buf = XLSX.write(wb, {bookType:"xlsx", type:"array"});
   try { await dl.save({filename:"MF DHOTHIS stock " + today() + ".xlsx", data: new Blob([buf])}); msg($("#xlMsg"), "Excel saved.", true); }
   catch(e) { msg($("#xlMsg"), "Couldn't save: " + (e.message||e.code||e), false); }
@@ -740,7 +863,7 @@ const tbl = (el, head, list, cols) => {
   const tot = list.reduce((a,g)=>({pcs:a.pcs+g.pcs, amt:a.amt+g.amt, prof:a.prof+g.prof, n:a.n+g.n}), {pcs:0,amt:0,prof:0,n:0});
   const rt = list.reduce((a,g)=>a+g.rAmt,0);
   el.innerHTML = '<thead><tr><th>'+head+'</th><th>Pcs</th><th>Returns</th><th>Amount</th></tr></thead><tbody>'
-    + (list.length ? list.map(g => '<tr><td>'+esc(g.k)+(cols==="cust"?' <span class="meta">('+g.n+' bill'+(g.n!==1?'s':'')+')</span>':'')+'</td><td>'+num(g.pcs)+'</td><td>'+(g.rAmt?'−'+money(g.rAmt):'')+'</td><td>'+money(g.amt)+'</td></tr>').join("") : '<tr><td colspan="4" class="meta">No sales in this period.</td></tr>')
+    + (list.length ? list.map(g => '<tr'+(cols==="cust"?' data-party="'+esc(g.k)+'" tabindex="0"':'')+'><td>'+esc(g.k)+(cols==="cust"?' <span class="meta">('+g.n+' bill'+(g.n!==1?'s':'')+')</span>':'')+'</td><td>'+num(g.pcs)+'</td><td>'+(g.rAmt?'−'+money(g.rAmt):'')+'</td><td>'+money(g.amt)+'</td></tr>').join("") : '<tr><td colspan="4" class="meta">No sales in this period.</td></tr>')
     + '</tbody>' + (list.length > 1 ? '<tfoot><tr><td>Total</td><td>'+num(tot.pcs)+'</td><td>'+(rt?'−'+money(rt):'')+'</td><td>'+money(tot.amt)+'</td></tr></tfoot>' : '');
 };
 const renderReport = () => {
@@ -749,17 +872,47 @@ const renderReport = () => {
   const sGiven = r.smp.filter(s=>kindOf(s)==="sample").reduce((a,s)=>a+Number(s.qty||0),0);
   $("#rSum").innerHTML = '<div><b>'+num(pcs)+'</b><span>pieces sold (after returns) · '+esc(r.label)+'</span></div><div><b>'+money(amt)+'</b><span>sales amount (after returns)</span></div><div><b>'+money(rAmt)+'</b><span>returns · '+num(rPcs)+' pcs</span></div><div><b>'+num(sGiven)+'</b><span>pieces given as samples</span></div>';
   tbl($("#rCust"), "Customer", r.cust, "cust"); tbl($("#rItem"), "Item", r.item); tbl($("#rDay"), "Date", r.day);
+  if (partyOpen) renderParty(partyOpen, true);
   const sr = smpRows();
   $("#rSmp").innerHTML = '<thead><tr><th>Party</th><th>Item</th><th>Pcs</th></tr></thead><tbody>' + (sr.length ? sr.map(g => '<tr><td>'+esc(g.cust)+'</td><td>'+esc(g.item)+'</td><td>'+num(g.pcs)+'</td></tr>').join("") : '<tr><td colspan="3" class="meta">No samples out.</td></tr>') + '</tbody>';
   $("#rSmpIn").innerHTML = '<thead><tr><th>Date</th><th>From</th><th>Item</th><th>Pcs</th></tr></thead><tbody>' + (r.smpIn.length ? r.smpIn.map(b => '<tr><td>'+esc(b.date)+'</td><td>'+esc(b.supplier)+'</td><td>'+esc(b.item)+'</td><td>'+num(b.qty)+'</td></tr>').join("") : '<tr><td colspan="4" class="meta">No samples received in this period.</td></tr>') + '</tbody>';
 };
+/* one party: which dhotis they bought in the chosen period */
+let partyOpen = "";
+const renderParty = (party, quiet) => {
+  const r = reportData(), k = norm(party), rows = r.rows.filter(s => norm(s.customer||"—")===k), smp = r.smp.filter(s => norm(s.customer)===k), el = $("#rParty");
+  if (!rows.length && !smp.length) { el.hidden = true; partyOpen = ""; return; }
+  partyOpen = party;
+  const m = new Map();
+  for (const s of rows) { const key = s.itemId; const g = m.get(key) || {item:s.item, as:new Set(), pcs:0, amt:0, last:"", rates:new Set()}; if (s.soldAs) g.as.add(s.soldAs); g.pcs += Number(s.qty||0); g.amt += Number(s.qty||0)*Number(s.rate||0); if (kindOf(s)==="sale") g.rates.add(Number(s.rate)); if ((s.date||"") > g.last) g.last = s.date; m.set(key, g); }
+  const g = [...m.values()].sort((a,b)=>b.pcs-a.pcs), tp = g.reduce((a,x)=>a+x.pcs,0), ta = g.reduce((a,x)=>a+x.amt,0);
+  const ents = [...rows, ...smp].sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.ts||0)-(a.ts||0));
+  el.hidden = false;
+  el.innerHTML = '<div class="row" style="align-items:center"><h3 style="font-size:20px">'+esc(party)+'</h3><button type="button" class="ghost" id="rPClose" style="flex:0 0 auto">Close</button></div><p class="meta">'+esc(r.label)+' · '+num(tp)+' pcs · '+money(ta)+' (after returns)</p>'
+    + '<h4 style="margin:12px 0 0">Dhotis bought</h4><div class="scroll"><table class="rt"><thead><tr><th>Item</th><th>Pcs</th><th>Rate</th><th>Amount</th><th>Last</th></tr></thead><tbody>'
+    + (g.length ? g.map(x => '<tr><td>'+esc(x.item)+(x.as.size?' <span class="meta">as '+esc([...x.as].join(", "))+'</span>':'')+'</td><td>'+num(x.pcs)+'</td><td>'+[...x.rates].map(v=>money(v)).join(" / ")+'</td><td>'+money(x.amt)+'</td><td>'+esc(String(x.last||"").split("-").reverse().join("/").replace(/^(\d+\/\d+)\/\d\d(\d\d)$/,"$1/$2"))+'</td></tr>').join("") : '<tr><td colspan="5" class="meta">Only samples in this period.</td></tr>')
+    + '</tbody></table></div>'
+    + '<h4 style="margin:16px 0 0">All entries</h4><ul class="list">' + ents.map(s => '<li><div><b>'+esc(s.item)+'</b>'+(s.soldAs?' <span class="meta">as '+esc(s.soldAs)+'</span>':'')+kindTag(s)+'<div class="meta">'+esc(s.date)+(s.bill?' · bill '+esc(s.bill):'')+(s.firm==="MANJU"?' · Manju Fabrics':'')+'</div></div><div class="num">'+esc(num(s.qty))+(isSmp(s)?' pcs':' × '+esc(money(s.rate)))+'</div></li>').join("") + '</ul>'
+    + '<button type="button" id="rPXl" style="width:100%;margin-top:14px">Download this party (Excel)</button><div id="rPMsg"></div>';
+  $("#rPClose").addEventListener("click", () => { partyOpen = ""; el.hidden = true; });
+  $("#rPXl").addEventListener("click", async () => {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(g.map(x => ({"Item":x.item,"Sold as":[...x.as].join(", "),"Pcs":x.pcs,"Amount":Math.round(x.amt*100)/100,"Last date":x.last})), {header:["Item","Sold as","Pcs","Amount","Last date"]}), "Items");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(ents.map(s => ({"Date":s.date,"Type":KIND[kindOf(s)],"Item":s.item,"Sold as":s.soldAs||"","Bill no":s.bill||"","Qty":Number(s.qty),"Rate":Number(s.rate),"Amount":isSmp(s)?0:Number(s.qty)*Number(s.rate)})), {header:["Date","Type","Item","Sold as","Bill no","Qty","Rate","Amount"]}), "Entries");
+    try { await dl.save({filename: "MF DHOTHIS " + party.replace(/[^\w -]/g,"") + " " + r.label.replace(/[^\w -]/g,"") + ".xlsx", data: new Blob([XLSX.write(wb, {bookType:"xlsx", type:"array"})])}); msg($("#rPMsg"), "Saved.", true); }
+    catch(e) { msg($("#rPMsg"), "Couldn't save: " + (e.message||e.code||e), false); }
+  });
+  if (!quiet) el.scrollIntoView({block:"start", behavior:"smooth"});
+};
+$("#rCust").addEventListener("click", e => { const tr = e.target.closest("[data-party]"); if (tr) renderParty(tr.dataset.party); });
+$("#rCust").addEventListener("keydown", e => { const tr = e.target.closest("[data-party]"); if (tr && e.key==="Enter") renderParty(tr.dataset.party); });
 $("#rPer").addEventListener("change", () => { document.querySelectorAll(".rc").forEach(el => el.hidden = $("#rPer").value!=="custom"); renderReport(); });
 ["#rFrom","#rTo"].forEach(s => $(s).addEventListener("change", renderReport));
 $("#rXl").addEventListener("click", async () => {
   const r = reportData(), wb = XLSX.utils.book_new();
   const sheet = (name, head, list) => { const rows = list.map(g => ({[head]:g.k, "Bills":g.n, "Pcs":g.pcs, "Returns":Math.round(g.rAmt*100)/100, "Amount":Math.round(g.amt*100)/100, })); const ws = XLSX.utils.json_to_sheet(rows, {header:[head,"Bills","Pcs","Returns","Amount"]}); ws["!cols"] = [{wch:32},{wch:8},{wch:8},{wch:12},{wch:12}]; XLSX.utils.book_append_sheet(wb, ws, name); };
   sheet("By customer", "Customer", r.cust); sheet("By item", "Item", r.item); sheet("By day", "Date", r.day);
-  const ws = XLSX.utils.json_to_sheet([...r.rows, ...r.smp].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).map(s => ({"Date":s.date,"Type":KIND[kindOf(s)],"Customer":s.customer,"Item":s.item,"Bill no":s.bill||"","Qty":Number(s.qty),"Rate":Number(s.rate),"Amount":isSmp(s)?0:Number(s.qty)*Number(s.rate)})));
+  const ws = XLSX.utils.json_to_sheet([...r.rows, ...r.smp].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).map(s => ({"Date":s.date,"Type":KIND[kindOf(s)],"Customer":s.customer,"Item":s.item,"Sold as":s.soldAs||"","Bill no":s.bill||"","Qty":Number(s.qty),"Rate":Number(s.rate),"Amount":isSmp(s)?0:Number(s.qty)*Number(s.rate)})));
   XLSX.utils.book_append_sheet(wb, ws, "All entries");
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(r.smpIn.map(b => ({"Date":b.date,"From":b.supplier,"Item":b.item,"Pcs":Number(b.qty),"Bill no":b.bill||""})), {header:["Date","From","Item","Pcs","Bill no"]}), "Samples received");
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(smpRows().map(g => ({"Party":g.cust,"Item":g.item,"Pcs with party":g.pcs,"Cost value":Math.round(g.cost*100)/100})), {header:["Party","Item","Pcs with party","Cost value"]}), "Samples with parties");
@@ -768,9 +921,10 @@ $("#rXl").addEventListener("click", async () => {
 });
 
 /* attach suggestions */
-const itemSrc = () => items.map(i => ({label: i.name, key: no(i.id), note: num(leftOf(i.id)) + " in stock · No. " + no(i.id), id: i.id}));
+const itemSrc = () => items.flatMap(i => [{label: i.name, key: no(i.id), note: num(leftOf(i.id)) + " in stock · No. " + no(i.id), id: i.id},
+  ...aliasesOf(i).map(a => ({label: a.name, note: "= " + i.name + (a.party ? " · " + a.party : ""), id: i.id, alias: true}))]);
 suggest($("#find"), itemSrc, o => openItem(o.id));
-suggest($("#bItem"), itemSrc);
+suggest($("#bItem"), itemSrc, o => { if (o.alias) { const it = itemById(o.id); if (it) { $("#bItem").value = it.name; buyHint(); } } });
 suggest($("#sCust"), () => uniqNames([...PARTIES, ...sales.map(s=>s.customer)]).map(c => { const n = sales.filter(s=>norm(s.customer)===norm(c)).length; return {label:c, note: n ? n + " sale" + (n>1?"s":"") : ""}; }));
 suggest($("#bSup"), () => uniqNames(["Opening stock", ...buys.map(b=>b.supplier)]).map(s => ({label:s})));
 
