@@ -261,14 +261,14 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 <div class="full"><label for="bItem">Item (as in Tally)</label><input id="bItem" autocomplete="off" required><div class="meta" id="bHint" style="margin-top:4px"></div></div>
 <div class="full"><label for="bSup" id="bSupL">Purchased from (supplier)</label><input id="bSup" autocomplete="off" required></div>
 <div><label for="bQty">Quantity</label><input id="bQty" type="number" min="1" step="1" inputmode="numeric" required></div>
-<div id="bRateW"><label for="bRate">Purchase rate (₹)</label><input id="bRate" type="number" min="0" step="0.01" inputmode="decimal" required></div>
+<div id="bRateW"><label for="bRate" id="bRateL">Purchase rate (₹)</label><input id="bRate" type="number" min="0" step="0.01" inputmode="decimal" required></div>
 <div><label for="bDate">Date</label><input id="bDate" type="date" required></div>
 <div><label for="bBill">Bill no. (optional)</label><input id="bBill" autocomplete="off"></div>
 <div><label for="bLabels">QR labels to print (same as quantity)</label><input id="bLabels" type="number" min="0" max="2000" step="1" value="" inputmode="numeric" required></div>
 <div><label for="bRack">Rack (optional)</label><input id="bRack" autocomplete="off"></div>
 <div><label for="bLoom">Loom</label><select id="bLoom"><option value="">From name (HL / PL)</option><option value="HL">Handloom</option><option value="PL">Powerloom</option></select></div>
 <div><label for="bFab">Fabric</label><select id="bFab"></select></div>
-<div class="full meta" id="bSmpNote" hidden>A sample we received is only noted. It is not added to stock, not counted as a purchase and has no amount.</div>
+<div class="full meta" id="bSmpNote" hidden>A sample we received is only noted. It is not added to stock and not counted as a purchase. If the supplier charged for it, enter the cost; it is shown as sample cost in the report and Excel.</div>
 <div class="full"><button type="submit" id="bSave" style="width:100%">Save purchase</button></div>
 </form>
 <div id="buyMsg"></div>
@@ -699,7 +699,7 @@ const setBMode = m => {
   $("#bmBuy").setAttribute("aria-pressed", !sm); $("#bmSmp").setAttribute("aria-pressed", sm);
   $("#bHead").textContent = sm ? "Sample received" : "New purchase";
   $("#bSupL").textContent = sm ? "Sample from (supplier or weaver)" : "Purchased from (supplier)";
-  $("#bRateW").hidden = sm; $("#bRate").required = !sm; $("#bSmpNote").hidden = !sm;
+  $("#bRateL").textContent = sm ? "Cost paid (₹ per piece, leave empty if free)" : "Purchase rate (₹)"; $("#bRate").required = !sm; $("#bSmpNote").hidden = !sm;
   $("#bSave").textContent = sm ? "Save sample" : "Save purchase"; $("#bSave").style.background = sm ? "#9a6a12" : "";
   if (!$("#bLabels").dataset.typed) $("#bLabels").value = sm ? 0 : $("#bQty").value;
   $("#buyMsg").innerHTML = "";
@@ -731,7 +731,7 @@ $("#buyForm").addEventListener("submit", async e => {
     }
     const ts = Date.now(), bid = "b" + ts + Math.random().toString(36).slice(2,6), labels = parseInt($("#bLabels").value,10)||0;
     const sm = bMode === "sample", bq = parseInt($("#bQty").value,10);
-    await db.doc("buys/"+bid).set({id: bid, kind: sm ? "sample" : "buy", itemId: it.id, item: it.name, supplier: $("#bSup").value.trim(), qty: bq, rate: sm ? 0 : Number($("#bRate").value), date: $("#bDate").value, bill: $("#bBill").value.trim(), labels, ts});
+    await db.doc("buys/"+bid).set({id: bid, kind: sm ? "sample" : "buy", itemId: it.id, item: it.name, supplier: $("#bSup").value.trim(), qty: bq, rate: sm ? (Number($("#bRate").value)||0) : Number($("#bRate").value), date: $("#bDate").value, bill: $("#bBill").value.trim(), labels, ts});
     msg($("#buyMsg"), (sm ? "Sample noted: " + bq + " × " + it.name + " from " + $("#bSup").value.trim() + ". " : "") + (isNew ? "New item saved as No. " + no(it.id) + "." + (labels > 0 ? " Download its QR labels below." : "") : sm ? "Not added to stock or purchases." : "Added to " + it.name + ". Stock updated."), true);
     if (labels > 0) { $("#labelCard").innerHTML = labelHtml(it, labels); $("#labelCard").hidden = false; bindPdf(it, bid); $("#labelCard").scrollIntoView({block:"start",behavior:"smooth"}); }
     else $("#labelCard").hidden = true;
@@ -819,7 +819,7 @@ const openDetail = (itemId, quiet) => {
     + '<div class="row" style="margin-top:12px"><button id="dSell">Sell, sample or return this item</button>'+(bs.length||ss.length?'':'<button class="ghost" data-del="items/'+esc(it.id)+'">Delete item</button>')+'</div>'
     + '<div class="sum" style="margin-top:14px"><div><b>'+esc(num(boughtOf(it.id)))+'</b><span>bought</span></div><div><b>'+esc(num(soldOf(it.id)))+'</b><span>sold</span></div><div><b>'+esc(money(salesAmtOf(it.id)))+'</b><span>sales amount</span></div>'+(smpOutOf(it.id)?'<div><b>'+esc(num(smpOutOf(it.id)))+'</b><span>samples with parties</span></div>':'')+'</div>'
     + detailEdit(it)
-    + '<h3 style="font-size:18px;margin-top:18px">Purchases and samples received</h3><ul class="list">' + (bs.length ? bs.map(b=>'<li><div><b>'+esc(b.supplier)+'</b>'+(isBSmp(b)?'<span class="tag smp">Sample received</span>':'')+'<div class="meta">'+esc(b.date)+(b.bill?' · bill '+esc(b.bill):'')+'</div></div><div class="num">'+esc(num(b.qty))+(isBSmp(b)?' pcs':' × '+esc(money(b.rate)))+'<div><button class="ghost" data-del="buys/'+esc(b.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("") : '<li><span class="meta">None.</span></li>') + '</ul>'
+    + '<h3 style="font-size:18px;margin-top:18px">Purchases and samples received</h3><ul class="list">' + (bs.length ? bs.map(b=>'<li><div><b>'+esc(b.supplier)+'</b>'+(isBSmp(b)?'<span class="tag smp">Sample received</span>':'')+'<div class="meta">'+esc(b.date)+(b.bill?' · bill '+esc(b.bill):'')+'</div></div><div class="num">'+esc(num(b.qty))+(isBSmp(b)?' pcs'+(Number(b.rate)?' · cost '+esc(money(b.qty*b.rate)):''):' × '+esc(money(b.rate)))+'<div><button class="ghost" data-del="buys/'+esc(b.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("") : '<li><span class="meta">None.</span></li>') + '</ul>'
     + '<h3 style="font-size:18px;margin-top:18px">Sales, samples and returns</h3><ul class="list">' + (ss.length ? ss.map(s=>'<li><div><b>'+esc(s.customer)+'</b>'+(s.soldAs?' <span class="meta">as '+esc(s.soldAs)+'</span>':'')+kindTag(s)+'<div class="meta">'+esc(s.date)+(s.bill?' · bill '+esc(s.bill):'')+'</div></div><div class="num">'+esc(num(s.qty))+(isSmp(s)?' pcs':' × '+esc(money(s.rate)))+'<div><button class="ghost" data-del="sales/'+esc(s.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("") : '<li><span class="meta">None yet.</span></li>') + '</ul>';
   bindPdf(it, null); bindEdit(it);
   $("#dSell").addEventListener("click", () => openItem(it.id));
@@ -831,12 +831,12 @@ const renderXlSum = () => {
   $("#xlSum").innerHTML = '<div><b>'+num(items.length)+'</b><span>items with QR</span></div><div><b>'+num(items.reduce((a,i)=>a+labelsOf(i.id),0))+'</b><span>QR labels printed</span></div><div><b>'+num(sales.length)+'</b><span>sales</span></div>';
 };
 $("#xlBtn").addEventListener("click", async () => {
-  const P = [...buys].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).map(b => ({"Date":b.date,"Type":isBSmp(b)?"Sample received":"Purchase","Item no":Number(no(b.itemId)),"Item":b.item,"Supplier":b.supplier,"Bill no":b.bill||"","Qty":Number(b.qty),"Purchase rate":Number(b.rate),"Amount":isBSmp(b)?0:Number(b.qty)*Number(b.rate),"QR labels printed":Number(b.labels||0)}));
+  const P = [...buys].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).map(b => ({"Date":b.date,"Type":isBSmp(b)?"Sample received":"Purchase","Item no":Number(no(b.itemId)),"Item":b.item,"Supplier":b.supplier,"Bill no":b.bill||"","Qty":Number(b.qty),"Purchase rate":Number(b.rate),"Amount":isBSmp(b)?0:Number(b.qty)*Number(b.rate),"Sample cost":isBSmp(b)?Number(b.qty)*Number(b.rate||0):0,"QR labels printed":Number(b.labels||0)}));
   const S = [...sales].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).map(s => ({"Date":s.date,"Type":KIND[kindOf(s)],"Item no":Number(no(s.itemId)),"Item":s.item,"Sold as":s.soldAs||"","Customer":s.customer,"Firm":s.firm==="MANJU"?"Manju Fabrics":"MF Dhothis","Bill no":s.bill||"","Qty":Number(s.qty),"Rate":Number(s.rate),"Amount":isSmp(s)?0:Number(s.qty)*Number(s.rate),"Cost value":Math.round(Number(s.qty)*Number(s.buyRate||0)*100)/100}));
   const T = [...items].sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(i => { const av = Math.round(avgOf(i.id)*100)/100, lf = leftOf(i.id); return {"Item no":Number(no(i.id)),"Item":i.name,"Loom":LOOM[loomOf(i)]||"","Fabric":i.fabric||"","Other names":aliasesOf(i).map(a=>a.name+(a.party?" ("+a.party+")":"")).join(", "),"Rack":i.rack||"","Min stock":minOf(i)||"","Purchased":boughtOf(i.id),"Samples received":smpInOf(i.id),"Sold":soldOf(i.id),"Samples with parties":smpOutOf(i.id),"Left":lf,"Avg purchase rate":av,"Stock value":Math.round(lf*av*100)/100,"Sales amount":Math.round(salesAmtOf(i.id)*100)/100,"QR labels printed":labelsOf(i.id)}; });
   const wb = XLSX.utils.book_new();
   const add = (rows, name, heads) => { const ws = XLSX.utils.json_to_sheet(rows, {header: heads}); ws["!cols"] = heads.map(h => ({wch: Math.min(40, Math.max(10, h.length+2, ...rows.map(r=>String(r[h]??"").length+2)))})); XLSX.utils.book_append_sheet(wb, ws, name); };
-  add(P, "Purchases", ["Date","Type","Item no","Item","Supplier","Bill no","Qty","Purchase rate","Amount","QR labels printed"]);
+  add(P, "Purchases", ["Date","Type","Item no","Item","Supplier","Bill no","Qty","Purchase rate","Amount","Sample cost","QR labels printed"]);
   add(S, "Sales", ["Date","Type","Item no","Item","Sold as","Customer","Firm","Bill no","Qty","Rate","Amount","Cost value"]);
   add(T, "Stock", ["Item no","Item","Loom","Fabric","Other names","Rack","Min stock","Purchased","Samples received","Sold","Samples with parties","Left","Avg purchase rate","Stock value","Sales amount","QR labels printed"]);
   const buf = XLSX.write(wb, {bookType:"xlsx", type:"array"});
@@ -882,7 +882,8 @@ const renderReport = () => {
   if (partyOpen) renderParty(partyOpen, true);
   const sr = smpRows();
   $("#rSmp").innerHTML = '<thead><tr><th>Party</th><th>Item</th><th>Pcs</th></tr></thead><tbody>' + (sr.length ? sr.map(g => '<tr><td>'+esc(g.cust)+'</td><td>'+esc(g.item)+'</td><td>'+num(g.pcs)+'</td></tr>').join("") : '<tr><td colspan="3" class="meta">No samples out.</td></tr>') + '</tbody>';
-  $("#rSmpIn").innerHTML = '<thead><tr><th>Date</th><th>From</th><th>Item</th><th>Pcs</th></tr></thead><tbody>' + (r.smpIn.length ? r.smpIn.map(b => '<tr><td>'+esc(b.date)+'</td><td>'+esc(b.supplier)+'</td><td>'+esc(b.item)+'</td><td>'+num(b.qty)+'</td></tr>').join("") : '<tr><td colspan="4" class="meta">No samples received in this period.</td></tr>') + '</tbody>';
+  $("#rSmpIn").innerHTML = '<thead><tr><th>Date</th><th>From</th><th>Item</th><th>Pcs</th><th>Cost</th></tr></thead><tbody>' + (r.smpIn.length ? r.smpIn.map(b => '<tr><td>'+esc(b.date)+'</td><td>'+esc(b.supplier)+'</td><td>'+esc(b.item)+'</td><td>'+num(b.qty)+'</td><td>'+(Number(b.rate)?money(b.qty*b.rate):'Free')+'</td></tr>').join("") : '<tr><td colspan="5" class="meta">No samples received in this period.</td></tr>') + '</tbody>'
+    + (r.smpIn.some(b=>Number(b.rate)) ? '<tfoot><tr><td colspan="4">Sample cost</td><td>'+money(r.smpIn.reduce((a,b)=>a+Number(b.qty||0)*Number(b.rate||0),0))+'</td></tr></tfoot>' : '');
 };
 /* one party: which dhotis they bought in the chosen period */
 let partyOpen = "";
@@ -921,7 +922,7 @@ $("#rXl").addEventListener("click", async () => {
   sheet("By customer", "Customer", r.cust); sheet("By item", "Item", r.item); sheet("By day", "Date", r.day);
   const ws = XLSX.utils.json_to_sheet([...r.rows, ...r.smp].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).map(s => ({"Date":s.date,"Type":KIND[kindOf(s)],"Customer":s.customer,"Item":s.item,"Sold as":s.soldAs||"","Bill no":s.bill||"","Qty":Number(s.qty),"Rate":Number(s.rate),"Amount":isSmp(s)?0:Number(s.qty)*Number(s.rate)})));
   XLSX.utils.book_append_sheet(wb, ws, "All entries");
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(r.smpIn.map(b => ({"Date":b.date,"From":b.supplier,"Item":b.item,"Pcs":Number(b.qty),"Bill no":b.bill||""})), {header:["Date","From","Item","Pcs","Bill no"]}), "Samples received");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(r.smpIn.map(b => ({"Date":b.date,"From":b.supplier,"Item":b.item,"Pcs":Number(b.qty),"Cost per piece":Number(b.rate||0),"Sample cost":Number(b.qty)*Number(b.rate||0),"Bill no":b.bill||""})), {header:["Date","From","Item","Pcs","Cost per piece","Sample cost","Bill no"]}), "Samples received");
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(smpRows().map(g => ({"Party":g.cust,"Item":g.item,"Pcs with party":g.pcs,"Cost value":Math.round(g.cost*100)/100})), {header:["Party","Item","Pcs with party","Cost value"]}), "Samples with parties");
   try { await dl.save({filename: "MF DHOTHIS sales report " + r.label.replace(/[^\w -]/g,"") + ".xlsx", data: new Blob([XLSX.write(wb, {bookType:"xlsx", type:"array"})])}); msg($("#rMsg"), "Report saved.", true); }
   catch(e) { msg($("#rMsg"), "Couldn't save: " + (e.message||e.code||e), false); }
