@@ -427,8 +427,15 @@ const loomFromName = n => { const s = " " + norm(n).replace(/[^A-Z0-9]+/g," ") +
 const loomOf = it => (it && it.loom) || loomFromName(it && it.name);
 /* fabric: set once per item; until then a guess from the name is shown with a dashed tag */
 const FABRICS = ["Cotton","Silk","Bamboo","Linen","Blend"];
-const fabricGuess = n => { const s = norm(n); return /BAMBOO/.test(s) ? "Bamboo" : /LINEN/.test(s) ? "Linen" : /SILK/.test(s) ? "Silk" : /COTTON/.test(s) ? "Cotton" : ""; };
-const fabricOf = it => it && it.fabric ? {v: it.fabric, g: false} : {v: fabricGuess(it && it.name), g: true};
+const fabricWord = n => { const s = norm(n); return /BAMBOO/.test(s) ? "Bamboo" : /LINEN/.test(s) ? "Linen" : /SILK/.test(s) ? "Silk" : /COTTON/.test(s) ? "Cotton" : ""; };
+/* family of a name = letters of its first code word, e.g. CP 22 DHOTHI -> CP, CCK4211 - B002 -> CCK (HL / PL words skipped) */
+const familyOf = n => { const t = norm(n).split(/[^A-Z0-9]+/).filter(w => w && !/^(HL|PL|HANDLOOM|POWERLOOM|NO|DHOTH?IS?|DHODHI)$/.test(w)); const w = (t[0]||"").replace(/[^A-Z]/g,""); return w.length >= 2 ? w : ""; };
+/* learn from items where fabric was set: the most used fabric in the same family */
+const fabricLearned = (n, skipId) => { const f = familyOf(n); if (!f) return ""; const c = {};
+  for (const i of items) if (i.fabric && i.id !== skipId && familyOf(i.name) === f) c[i.fabric] = (c[i.fabric]||0) + 1;
+  return Object.keys(c).sort((a,b)=>c[b]-c[a])[0] || ""; };
+const fabricGuess = (n, skipId) => fabricWord(n) || fabricLearned(n, skipId);
+const fabricOf = it => it && it.fabric ? {v: it.fabric, g: false} : {v: fabricGuess(it && it.name, it && it.id), g: true};
 const tagsOf = it => { const l = loomOf(it), f = fabricOf(it);
   return (l ? '<span class="tag '+l.toLowerCase()+'">'+l+'</span>' : '') + (f.v ? '<span class="tag fab'+(f.g?' guess':'')+'" title="'+(f.g?'Guessed from the name, please check':'')+'">'+esc(f.v)+(f.g?'?':'')+'</span>' : ''); };
 /* low stock: each item can have a minimum; red = none left, amber = at or below the minimum */
@@ -772,10 +779,10 @@ $("#stockSum").addEventListener("keydown", e => { if ((e.key==="Enter"||e.key===
 $("#q").addEventListener("input", renderStock); $("#showEmpty").addEventListener("change", renderStock);
 $("#stockList").addEventListener("click", e => { const li = e.target.closest("[data-item]"); if (li) openDetail(li.dataset.item); });
 /* item details: loom, fabric, minimum stock and other selling names */
-const detailEdit = it => { const ln = loomFromName(it.name), fg = fabricGuess(it.name);
+const detailEdit = it => { const ln = loomFromName(it.name), fg = fabricGuess(it.name, it.id);
   return '<div class="card" style="margin:16px 0 0"><h3 style="font-size:18px">Item details</h3><div class="grid" style="margin-top:10px">'
   + '<div><label for="eLoom">Loom</label><select id="eLoom"><option value="">'+(ln?'From name: '+LOOM[ln]:'Not marked')+'</option><option value="HL"'+(it.loom==="HL"?' selected':'')+'>Handloom</option><option value="PL"'+(it.loom==="PL"?' selected':'')+'>Powerloom</option></select></div>'
-  + '<div><label for="eFab">Fabric</label><select id="eFab"><option value="">Not set'+(fg?' (looks like '+fg+')':'')+'</option>'+FABRICS.map(f=>'<option'+(it.fabric===f?' selected':'')+'>'+f+'</option>').join("")+'</select></div>'
+  + '<div><label for="eFab">Fabric'+(!it.fabric&&fg?' <span style="color:var(--claret)">(guessed, please check)</span>':'')+'</label><select id="eFab"><option value="">Not set'+(fg?' (looks like '+fg+')':'')+'</option>'+FABRICS.map(f=>'<option'+((it.fabric||fg)===f?' selected':'')+'>'+f+'</option>').join("")+'</select></div>'
   + '<div><label for="eMin">Low stock below (minimum)</label><input id="eMin" type="number" min="0" step="1" inputmode="numeric" value="'+esc(minOf(it)||"")+'" placeholder="No minimum"></div>'
   + '<div style="align-self:end"><button type="button" id="eSave" style="width:100%">Save details</button></div></div><div id="eMsg"></div>'
   + '<h3 style="font-size:16px;margin-top:16px">Other names for this dhoti</h3><p class="meta">When a party\u2019s bill uses another name (e.g. CPCH for Pothys), add it here. Searching that name opens this item, and the sale screen shows the name to bill.</p>'
