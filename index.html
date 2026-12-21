@@ -552,14 +552,18 @@ const readFmt = () => { const id = $("#fmt").value, o = FORMATS.find(x => x.id==
 
 const labelHtml = (it, copies) => '<div class="qrbox">'+qrSvg(it.id)+'<div><div class="code">No. '+esc(no(it.id))+(it.rack?' · Rack '+esc(it.rack):'')+'</div><h3 style="font-size:22px;font-weight:800">'+esc(it.name)+'</h3><p class="meta">'+esc(num(leftOf(it.id)))+' pcs in stock · '+esc(num(labelsOf(it.id)))+' labels printed so far</p></div></div>'
   + fmtHtml()
-  + '<div class="row" style="margin-top:12px"><div><label for="copies">Copies</label><input id="copies" type="number" min="1" max="2000" value="'+esc(copies||1)+'" inputmode="numeric"></div><button id="pdfBtn">Download labels (PDF)</button></div><div id="pdfMsg"></div>'
-  + '<p class="meta" style="margin-top:8px">For the shop roll, each PDF page is 3 rows of 2 labels: choose the 102 × 126 mm (4.02 × 4.96 in) paper, and use copies in 6s so no stickers are wasted. Print the PDF to the label printer at <b>100% / actual size</b> (not "fit to page"). The size you pick is remembered on this phone.</p>';
+  + '<div class="row" style="margin-top:12px"><div><label for="copies">Copies</label><input id="copies" type="number" min="1" max="2000" value="'+esc(copies||1)+'" inputmode="numeric"></div><button id="pdfBtn">Download labels (PDF)</button></div><p class="meta" id="copiesNote" style="margin-top:6px"></p><div id="pdfMsg"></div>'
+  + '<p class="meta" style="margin-top:8px">For the shop roll, each PDF page is 3 rows of 2 labels: choose the 102 × 126 mm (4.02 × 4.96 in) paper, and copies are rounded up to the next 6 so no stickers are wasted. Print the PDF to the label printer at <b>100% / actual size</b> (not "fit to page"). The size you pick is remembered on this phone.</p>';
+/* shop roll: fill whole pages (6 labels) so no stickers are wasted */
+const wantCopies = f => { const n = Math.max(1, Math.min(2000, parseInt($("#copies").value)||1)), per = f.rows ? f.rows*2 : 1; return {n, out: Math.ceil(n/per)*per, per}; };
+const copiesNote = f => { const c = wantCopies(f); $("#copiesNote").textContent = c.per > 1 ? (c.out > c.n ? c.n + " rounded up to " : "") + c.out + " labels = " + c.out/c.per + (c.out===c.per ? " page" : " pages") : ""; };
 const bindPdf = (it, buyId) => {
-  $("#fmt").addEventListener("change", () => { document.querySelectorAll(".cust").forEach(el => el.hidden = $("#fmt").value!=="custom"); document.querySelectorAll(".gapf").forEach(el => el.hidden = !$("#fmt").value.startsWith("tsc")); document.querySelectorAll(".rowf").forEach(el => el.hidden = $("#fmt").value!=="tsc50x40x6"); readFmt(); });
+  copiesNote(getFmt()); $("#copies").addEventListener("input", () => copiesNote(getFmt()));
+  $("#fmt").addEventListener("change", () => { document.querySelectorAll(".cust").forEach(el => el.hidden = $("#fmt").value!=="custom"); document.querySelectorAll(".gapf").forEach(el => el.hidden = !$("#fmt").value.startsWith("tsc")); document.querySelectorAll(".rowf").forEach(el => el.hidden = $("#fmt").value!=="tsc50x40x6"); copiesNote(readFmt()); });
   ["#fw","#fh","#fg","#frg"].forEach(s => $(s).addEventListener("change", readFmt));
   $("#pdfBtn").addEventListener("click", async () => {
-    const n = Math.max(1, Math.min(2000, parseInt($("#copies").value)||1));
-    try { await labelsPdf(it, n, readFmt()); msg($("#pdfMsg"), "Labels saved.", true);
+    const f = readFmt(), n = wantCopies(f).out;
+    try { await labelsPdf(it, n, f); msg($("#pdfMsg"), n + (n===1 ? " label saved." : " labels saved."), true);
       if (buyId) await db.doc("buys/"+buyId).update({labels: n});
       else { const cur = itemById(it.id) || it; await db.doc("items/"+it.id).update({extraLabels: Number(cur.extraLabels||0) + n}); }
     } catch(e) { msg($("#pdfMsg"), "Couldn't save the labels: " + (e.message||e.code||e), false); }
