@@ -507,11 +507,18 @@ const drawLabel = (doc, it, q, x, y, w, h) => {
   let lines = doc.splitTextToSize(String(it.name), tw);
   while (lines.length > 3 && fs > 5) { fs -= 0.5; doc.setFontSize(fs); lines = doc.splitTextToSize(String(it.name), tw); }
   const lh = fs * 0.3528 * 1.15;
-  doc.text(lines.slice(0,3), tx, y + pad + lh);
+  lines = lines.slice(0,3); doc.text(lines, tx, y + pad + lh);
   const fit = (t, s, bold) => { doc.setFont("helvetica", bold ? "bold" : "normal"); let z = s; doc.setFontSize(z); while (doc.getTextWidth(t) > tw && z > 4) { z -= 0.25; doc.setFontSize(z); } return z; };
   const l1 = "No. " + no(it.id) + (it.rack ? "  Rack " + it.rack : ""), z1 = fit(l1, 6.5*k, false);
   if (tw >= 18) { doc.text(l1, tx, y + h - pad - 3.2*k); fit("MF DHOTHIS", 5.8*k, false); doc.text("MF DHOTHIS", tx, y + h - pad); }
   else doc.text(l1, tx, y + h - pad);
+  /* HL / PL (handloom / powerloom) in bold, in the space between the name and the number */
+  const loom = loomOf(it);
+  if (loom) {
+    const top = y + pad + lh*lines.length + 1, bot = y + h - pad - (tw >= 18 ? 3.2*k : 0) - 3.2*k;
+    const ls = Math.max(7, Math.min(18, (bot - top)/0.26)), cap = ls*0.3528*0.72;
+    doc.setFont("helvetica","bold"); doc.setFontSize(ls); doc.text(loom, tx, (top + bot + cap)/2);
+  }
 };
 
 const labelsPdf = async (it, copies, f) => {
