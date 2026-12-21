@@ -481,8 +481,8 @@ const qrSvg = id => {
 
 /* labels PDF: A4, 3 x 8 labels of 70 x 37 mm */
 const FORMATS = [
-  {id:"tsc50x40x2", name:"TSC TA210 · Avery 50 × 40 mm, 2 across (shop roll)", w:50, h:40, across:2, gap:2},
-  {id:"tsc50x40x6", name:"Shop roll, tall page: 3 rows, 6 labels (if labels print sideways)", w:50, h:40, across:2, gap:2, rows:3, rowGap:3},
+  {id:"tsc50x40x6", name:"Shop roll TSC TA210: 6 labels per page (paper 102 × 126 mm)", w:50, h:40, across:2, gap:2, rows:3, rowGap:3},
+  {id:"tsc50x40x2", name:"Old shop size: 2 labels per page (prints sideways)", w:50, h:40, across:2, gap:2},
   {id:"r50x40", name:"Thermal roll 50 × 40 mm, 1 across", w:50, h:40},
   {id:"r50x25", name:"Thermal roll 50 × 25 mm", w:50, h:25},
   {id:"r38x25", name:"Thermal roll 38 × 25 mm", w:38, h:25},
@@ -493,7 +493,10 @@ const FORMATS = [
   {id:"a4", name:"A4 sheet, 24 per page (70 × 37 mm)", w:70, h:37, sheet:true},
   {id:"custom", name:"Other roll size…", w:50, h:25}
 ];
-const getFmt = () => { let f = null; try { f = JSON.parse(localStorage.getItem("mfd-label") || "null"); } catch(e) {} return f || {id:"tsc50x40x2", w:50, h:40, across:2, gap:2}; };
+const getFmt = () => { let f = null; try { f = JSON.parse(localStorage.getItem("mfd-label") || "null"); } catch(e) {}
+  /* the old 2-label page printed sideways on the shop printer: move saved choices to the 6-label page, unless picked again since (v:2) */
+  if (!f || (f.id==="tsc50x40x2" && f.v!==2)) f = {id:"tsc50x40x6", w:50, h:40, across:2, gap:(f && f.gap) ?? 2, rows:3, rowGap:3};
+  return f; };
 const setFmt = f => { try { localStorage.setItem("mfd-label", JSON.stringify(f)); } catch(e) {} };
 
 /* draw one label with its top-left corner at x,y (mm), size w x h */
@@ -545,12 +548,12 @@ const fmtHtml = () => { const f = getFmt(); return '<div class="grid" style="mar
   + '<div class="gapf"'+(f.across?'':' hidden')+'><label for="fg">Gap between the 2 labels (mm)</label><input id="fg" type="number" min="0" max="10" step="0.5" value="'+esc(f.gap ?? 2)+'" inputmode="decimal"></div>'
   + '<div class="rowf"'+(f.rows?'':' hidden')+'><label for="frg">Gap between rows (mm)</label><input id="frg" type="number" min="0" max="10" step="0.5" value="'+esc(f.rowGap ?? 3)+'" inputmode="decimal"></div>'
   + '<div class="cust"'+(f.id==="custom"?'':' hidden')+'><label for="fw">Width (mm)</label><input id="fw" type="number" min="15" max="120" step="1" value="'+esc(f.w)+'" inputmode="numeric"></div><div class="cust"'+(f.id==="custom"?'':' hidden')+'><label for="fh">Height (mm)</label><input id="fh" type="number" min="10" max="120" step="1" value="'+esc(f.h)+'" inputmode="numeric"></div></div>'; };
-const readFmt = () => { const id = $("#fmt").value, o = FORMATS.find(x => x.id===id); const f = id==="custom" ? {id, w: Math.max(15, Number($("#fw").value)||50), h: Math.max(10, Number($("#fh").value)||25)} : {id, w:o.w, h:o.h}; if (o && o.across) { f.across = o.across; const gv = parseFloat($("#fg").value); f.gap = isNaN(gv) ? o.gap : gv; } if (o && o.rows) { f.rows = o.rows; const rv = parseFloat($("#frg").value); f.rowGap = isNaN(rv) ? o.rowGap : rv; } setFmt(f); return f; };
+const readFmt = () => { const id = $("#fmt").value, o = FORMATS.find(x => x.id===id); const f = id==="custom" ? {id, w: Math.max(15, Number($("#fw").value)||50), h: Math.max(10, Number($("#fh").value)||25)} : {id, w:o.w, h:o.h}; if (o && o.across) { f.across = o.across; const gv = parseFloat($("#fg").value); f.gap = isNaN(gv) ? o.gap : gv; } if (o && o.rows) { f.rows = o.rows; const rv = parseFloat($("#frg").value); f.rowGap = isNaN(rv) ? o.rowGap : rv; } f.v = 2; setFmt(f); return f; };
 
 const labelHtml = (it, copies) => '<div class="qrbox">'+qrSvg(it.id)+'<div><div class="code">No. '+esc(no(it.id))+(it.rack?' · Rack '+esc(it.rack):'')+'</div><h3 style="font-size:22px;font-weight:800">'+esc(it.name)+'</h3><p class="meta">'+esc(num(leftOf(it.id)))+' pcs in stock · '+esc(num(labelsOf(it.id)))+' labels printed so far</p></div></div>'
   + fmtHtml()
   + '<div class="row" style="margin-top:12px"><div><label for="copies">Copies</label><input id="copies" type="number" min="1" max="2000" value="'+esc(copies||1)+'" inputmode="numeric"></div><button id="pdfBtn">Download labels (PDF)</button></div><div id="pdfMsg"></div>'
-  + '<p class="meta" style="margin-top:8px">Each PDF page matches one row of your roll (two labels for the shop roll), or three rows for the tall page (paper size 102 × 126 mm; use copies in 6s), sized exactly to the stickers. Print the PDF to the label printer at <b>100% / actual size</b> (not "fit to page"). The size you pick is remembered on this phone.</p>';
+  + '<p class="meta" style="margin-top:8px">For the shop roll, each PDF page is 3 rows of 2 labels: choose the 102 × 126 mm (4.02 × 4.96 in) paper, and use copies in 6s so no stickers are wasted. Print the PDF to the label printer at <b>100% / actual size</b> (not "fit to page"). The size you pick is remembered on this phone.</p>';
 const bindPdf = (it, buyId) => {
   $("#fmt").addEventListener("change", () => { document.querySelectorAll(".cust").forEach(el => el.hidden = $("#fmt").value!=="custom"); document.querySelectorAll(".gapf").forEach(el => el.hidden = !$("#fmt").value.startsWith("tsc")); document.querySelectorAll(".rowf").forEach(el => el.hidden = $("#fmt").value!=="tsc50x40x6"); readFmt(); });
   ["#fw","#fh","#fg","#frg"].forEach(s => $(s).addEventListener("change", readFmt));
