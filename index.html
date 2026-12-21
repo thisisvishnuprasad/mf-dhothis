@@ -325,6 +325,23 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 <div class="sum" id="xlSum"></div>
 <button id="xlBtn" style="width:100%">Download MF DHOTHIS stock.xlsx</button>
 <div id="xlMsg"></div>
+<div class="card" style="margin-top:28px">
+<h3 style="font-size:20px">Clear test entries</h3>
+<p class="meta">Tick only the entries made for testing. Item names and QR numbers always stay, so printed labels keep working.</p>
+<button class="ghost" id="clrOpen" type="button" style="width:100%;margin-top:10px">Choose test entries…</button>
+<div id="clrBox" hidden>
+<div class="row" style="margin-top:12px"><div><label for="clrDate">Show</label><select id="clrDate"><option value="">All dates</option></select></div><div><label for="clrKind">Type</label><select id="clrKind"><option value="">Purchases and sales</option><option value="buys">Purchases only</option><option value="sales">Sales only</option></select></div></div>
+<div class="row" style="margin-top:10px"><button class="ghost" id="clrAll" type="button">Tick all shown</button><button class="ghost" id="clrNone" type="button">Untick all</button></div>
+<ul class="list" id="clrList" style="max-height:420px;overflow:auto;margin-top:8px"></ul>
+<label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:400;color:var(--ink)"><input type="checkbox" id="clrLab" style="width:auto;min-height:0"> Also set "labels printed" back to 0 for all items</label>
+<p id="clrSum" style="margin-top:12px;font-weight:600"></p>
+<button id="clrBak" type="button" style="width:100%">1. Download backup (Excel)</button>
+<label for="clrWord" style="margin-top:12px">2. Type CLEAR to confirm. This cannot be undone.</label>
+<input id="clrWord" autocomplete="off" autocapitalize="characters">
+<button class="red" id="clrGo" type="button" style="width:100%;margin-top:10px" disabled>3. Clear the ticked entries</button>
+</div>
+<div id="clrMsg"></div>
+</div>
 </section>
 </div>
 
@@ -465,6 +482,7 @@ $("#fFab").innerHTML = '<option value="">All</option>' + FABRICS.map(f=>'<option
 $("#bFab").innerHTML = '<option value="">Not set</option>' + FABRICS.map(f=>'<option>'+f+'</option>').join("");
 
 const renderAll = () => {
+  if (!$("#clrBox").hidden) clrRender();
   if (!allReady()) return;
   fillLists(); renderToday(); renderStock(); renderXlSum(); renderReport(); buyHint();
   if (current && itemById(current.id)) openItem(current.id, true);
@@ -893,7 +911,7 @@ const openDetail = (itemId, quiet) => {
 const renderXlSum = () => {
   $("#xlSum").innerHTML = '<div><b>'+num(items.length)+'</b><span>items with QR</span></div><div><b>'+num(items.reduce((a,i)=>a+labelsOf(i.id),0))+'</b><span>QR labels printed</span></div><div><b>'+num(sales.length)+'</b><span>sales</span></div>';
 };
-$("#xlBtn").addEventListener("click", async () => {
+const saveXl = async (label, box) => {
   const P = [...buys].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).map(b => ({"Date":b.date,"Type":isBSmp(b)?"Sample received":"Purchase","Item no":Number(no(b.itemId)),"Item":b.item,"Supplier":b.supplier,"Bill no":b.bill||"","Qty":Number(b.qty),"Purchase rate":Number(b.rate),"Amount":isBSmp(b)?0:Number(b.qty)*Number(b.rate),"Sample cost":isBSmp(b)?Number(b.qty)*Number(b.rate||0):0,"QR labels printed":Number(b.labels||0)}));
   const S = [...sales].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).map(s => ({"Date":s.date,"Type":KIND[kindOf(s)],"Item no":Number(no(s.itemId)),"Item":s.item,"Sold as":s.soldAs||"","Customer":s.customer,"Firm":s.firm==="MANJU"?"Manju Fabrics":"MF Dhothis","Bill no":s.bill||"","Qty":Number(s.qty),"Rate":Number(s.rate),"Amount":isSmp(s)?0:Number(s.qty)*Number(s.rate),"Cost value":Math.round(Number(s.qty)*Number(s.buyRate||0)*100)/100}));
   const T = [...items].sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(i => { const av = Math.round(avgOf(i.id)*100)/100, lf = leftOf(i.id); return {"Item no":Number(no(i.id)),"Item":i.name,"Loom":LOOM[loomOf(i)]||"","Fabric":i.fabric||"","Other names":aliasesOf(i).map(a=>a.name+(a.party?" ("+a.party+")":"")).join(", "),"Rack":i.rack||"","Min stock":minOf(i)||"","Purchased":boughtOf(i.id),"Samples received":smpInOf(i.id),"Sold":soldOf(i.id),"Samples with parties":smpOutOf(i.id),"Left":lf,"Avg purchase rate":av,"Stock value":Math.round(lf*av*100)/100,"Sales amount":Math.round(salesAmtOf(i.id)*100)/100,"QR labels printed":labelsOf(i.id)}; });
@@ -903,8 +921,58 @@ $("#xlBtn").addEventListener("click", async () => {
   add(S, "Sales", ["Date","Type","Item no","Item","Sold as","Customer","Firm","Bill no","Qty","Rate","Amount","Cost value"]);
   add(T, "Stock", ["Item no","Item","Loom","Fabric","Other names","Rack","Min stock","Purchased","Samples received","Sold","Samples with parties","Left","Avg purchase rate","Stock value","Sales amount","QR labels printed"]);
   const buf = XLSX.write(wb, {bookType:"xlsx", type:"array"});
-  try { await dl.save({filename:"MF DHOTHIS stock " + today() + ".xlsx", data: new Blob([buf])}); msg($("#xlMsg"), "Excel saved.", true); }
-  catch(e) { msg($("#xlMsg"), "Couldn't save: " + (e.message||e.code||e), false); }
+  try { await dl.save({filename:"MF DHOTHIS " + label + " " + today() + ".xlsx", data: new Blob([buf])}); msg(box, "Excel saved.", true); return true; }
+  catch(e) { msg(box, "Couldn't save: " + (e.message||e.code||e), false); return false; }
+};
+$("#xlBtn").addEventListener("click", () => saveXl("stock", $("#xlMsg")));
+
+/* clear test entries: only ticked purchases / sales are deleted; items (names, QR numbers) are never deleted */
+const clrPick = new Set(); let clrBackedUp = "";
+const clrRows = () => [...buys.map(b => ({p:"buys/"+b.id, col:"buys", r:b, who:b.supplier, kind:isBSmp(b)?"Sample received":"Purchase"})), ...sales.map(s => ({p:"sales/"+s.id, col:"sales", r:s, who:s.customer, kind:KIND[kindOf(s)]}))]
+  .sort((a,b) => (b.r.date||"").localeCompare(a.r.date||"") || (b.r.ts||0)-(a.r.ts||0));
+const clrShown = () => clrRows().filter(x => (!$("#clrDate").value || x.r.date === $("#clrDate").value) && (!$("#clrKind").value || x.col === $("#clrKind").value));
+const clrKey = () => [...clrPick].sort().join("|") + ($("#clrLab").checked ? "|L" : "");
+const clrState = () => {
+  const n = clrPick.size, b = [...clrPick].filter(p => p.startsWith("buys/")).length;
+  $("#clrSum").textContent = n ? b + " purchases and " + (n-b) + " sales entries ticked" : "Nothing ticked yet";
+  const any = n > 0 || $("#clrLab").checked;
+  $("#clrBak").disabled = !any;
+  $("#clrGo").disabled = !(any && clrBackedUp && clrBackedUp === clrKey() && $("#clrWord").value.trim().toUpperCase() === "CLEAR");
+};
+const clrRender = () => {
+  const all = clrRows(), have = new Set(all.map(x => x.p)), d = $("#clrDate").value, dates = [...new Set(all.map(x => x.r.date).filter(Boolean))];
+  [...clrPick].forEach(p => { if (!have.has(p)) clrPick.delete(p); });
+  $("#clrDate").innerHTML = '<option value="">All dates</option>' + dates.map(x => '<option'+(x===d?' selected':'')+'>'+esc(x)+'</option>').join("");
+  const rows = clrShown();
+  $("#clrList").innerHTML = rows.length ? rows.map(x => '<li style="grid-template-columns:auto minmax(0,1fr)"><input type="checkbox" style="width:22px;min-height:22px" data-clr="'+esc(x.p)+'" aria-label="'+esc(x.kind+" "+x.r.item)+'"'+(clrPick.has(x.p)?' checked':'')+'><div><b>'+esc(x.r.item)+'</b> <span class="tag">'+esc(x.kind)+'</span><div class="meta">'+esc(x.r.date||"")+' · '+esc(x.who||"")+' · '+esc(num(Math.abs(x.r.qty)))+' pcs × '+esc(money(x.r.rate||0))+(x.r.bill?' · Bill '+esc(x.r.bill):'')+'</div></div></li>').join("") : '<li><span class="meta">No entries.</span></li>';
+  clrState();
+};
+$("#clrOpen").addEventListener("click", () => { $("#clrBox").hidden = !$("#clrBox").hidden; $("#clrMsg").innerHTML = ""; clrRender(); });
+["#clrDate","#clrKind"].forEach(s => $(s).addEventListener("change", clrRender));
+$("#clrLab").addEventListener("change", clrState); $("#clrWord").addEventListener("input", clrState);
+$("#clrList").addEventListener("change", e => { const p = e.target.dataset.clr; if (!p) return; e.target.checked ? clrPick.add(p) : clrPick.delete(p); clrState(); });
+$("#clrAll").addEventListener("click", () => { clrShown().forEach(x => clrPick.add(x.p)); clrRender(); });
+$("#clrNone").addEventListener("click", () => { clrPick.clear(); clrRender(); });
+$("#clrBak").addEventListener("click", async () => { const k = clrKey(); if (await saveXl("backup before clearing", $("#clrMsg"))) clrBackedUp = k; clrState(); });
+$("#clrGo").addEventListener("click", async () => {
+  clrRender(); if (!db || $("#clrGo").disabled) return;
+  if (!navigator.onLine) return msg($("#clrMsg"), "No internet. Connect first, then clear.", false);
+  /* don't leave an item below zero, e.g. its purchase cleared but its sale kept */
+  const B = buys, S = sales, before = new Map(items.map(i => [i.id, leftOf(i.id)])); let bad;
+  try { buys = B.filter(b => !clrPick.has("buys/"+b.id)); sales = S.filter(s => !clrPick.has("sales/"+s.id)); bad = items.filter(i => leftOf(i.id) < 0 && leftOf(i.id) < before.get(i.id)); }
+  finally { buys = B; sales = S; }
+  if (bad.length) return msg($("#clrMsg"), "Not cleared. Stock would go below zero for " + bad.slice(0,5).map(i => i.name).join(", ") + (bad.length > 5 ? " and " + (bad.length-5) + " more" : "") + ". Tick their sales too, or keep their purchases.", false);
+  const ops = [...clrPick].map(p => b => b.delete(db.doc(p))), n = clrPick.size;
+  if ($("#clrLab").checked) {
+    items.filter(i => Number(i.extraLabels||0)).forEach(i => ops.push(b => b.update(db.doc("items/"+i.id), {extraLabels: 0})));
+    buys.filter(x => Number(x.labels||0) && !clrPick.has("buys/"+x.id)).forEach(x => ops.push(b => b.update(db.doc("buys/"+x.id), {labels: 0})));
+  }
+  $("#clrGo").disabled = true;
+  try {
+    for (let i=0;i<ops.length;i+=400) { const b = db.batch(); ops.slice(i,i+400).forEach(f => f(b)); await b.commit(); }
+    clrPick.clear(); clrBackedUp = ""; $("#clrWord").value = ""; $("#clrLab").checked = false; clrRender();
+    msg($("#clrMsg"), "Done. " + n + " entries cleared. All items and QR numbers are still here.", true);
+  } catch(e) { clrRender(); msg($("#clrMsg"), "Couldn't clear everything: " + (e.message||e.code||e) + ". Check the list and try again.", false); }
 });
 
 /* sales report */
