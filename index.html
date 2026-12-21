@@ -273,6 +273,9 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 </form>
 <div id="buyMsg"></div>
 <div class="card" id="labelCard" hidden></div>
+<h3 style="font-size:20px;margin-top:24px">Recent purchases</h3>
+<p class="meta">Entered something wrong? Tap Edit to correct the item, quantity, rate, supplier or date.</p>
+<ul class="list" id="recentBuys"></ul>
 </section>
 
 <section data-panel="stock" hidden>
@@ -321,7 +324,7 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 
 <section data-panel="excel" hidden>
 <h2 class="big">Download Excel</h2>
-<p>One workbook with three sheets: <b>Purchases</b> (every purchase and sample received, with supplier, rate and the QR labels printed), <b>Sales</b> (every sale, return and sample with customer and rate; samples have no amount) and <b>Stock</b> (one row per QR code: pieces sold, sales amount, labels printed, pieces left in each item and their value at average purchase rate).</p>
+<p>One workbook with three sheets: <b>Purchases</b> (every purchase and sample received, with supplier and rate), <b>Sales</b> (every sale, return and sample with customer and rate; samples have no amount) and <b>Stock</b> (one row per QR code: pieces sold, sales amount, pieces left in each item and their value at average purchase rate).</p>
 <div class="sum" id="xlSum"></div>
 <button id="xlBtn" style="width:100%">Download MF DHOTHIS stock.xlsx</button>
 <div id="xlMsg"></div>
@@ -484,7 +487,7 @@ $("#bFab").innerHTML = '<option value="">Not set</option>' + FABRICS.map(f=>'<op
 const renderAll = () => {
   if (!$("#clrBox").hidden) clrRender();
   if (!allReady()) return;
-  fillLists(); renderToday(); renderStock(); renderXlSum(); renderReport(); buyHint();
+  fillLists(); renderToday(); renderBuys(); renderStock(); renderXlSum(); renderReport(); buyHint();
   if (current && itemById(current.id)) openItem(current.id, true);
   if (pending) { const p = pending; pending = null; openFromCode(p); }
 };
@@ -719,16 +722,30 @@ const renderToday = () => {
 document.addEventListener("click", e => { const b = e.target.closest("[data-del]"); if (b) armDelete(b, b.dataset.del); });
 
 /* edit an entry in place: pieces, rate, party / supplier, date, bill, firm. The type (sale, sample, return, purchase) stays; to change it, delete and enter again. */
-const refreshAfterEdit = () => { renderToday(); if (detailId && !$("#itemDetail").hidden) openDetail(detailId, true); };
+const renderBuys = force => {
+  const ul = $("#recentBuys"); if (!force && ul.querySelector("[data-editform]")) return; /* don't wipe a form being filled */
+  const list = [...buys].sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,20);
+  ul.innerHTML = list.length ? list.map(b => '<li><div><b>'+esc(b.item)+'</b>'+(isBSmp(b)?'<span class="tag smp">Sample received</span>':'')+'<div class="meta">'+esc(b.supplier)+' · '+esc(b.date)+(b.bill?' · bill '+esc(b.bill):'')+'</div></div><div class="num">'+esc(num(b.qty))+(isBSmp(b)?' pcs':' × '+esc(money(b.rate)))+'<div><button class="ghost" data-edit="buys/'+esc(b.id)+'" '+smallBtn+'>Edit</button> <button class="ghost" data-del="buys/'+esc(b.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("") : '<li><span class="meta">No purchases yet.</span></li>';
+};
+/* correct an item's name everywhere; its number and QR stay the same */
+const renameItem = async (it, name) => {
+  const ops = [b => b.update(db.doc("items/"+it.id), {name})];
+  buys.filter(x => x.itemId===it.id).forEach(x => ops.push(b => b.update(db.doc("buys/"+x.id), {item: name})));
+  sales.filter(x => x.itemId===it.id).forEach(x => ops.push(b => b.update(db.doc("sales/"+x.id), {item: name})));
+  for (let i=0;i<ops.length;i+=400) { const b = db.batch(); ops.slice(i,i+400).forEach(f => f(b)); await b.commit(); }
+};
+let editNo = 0;
+const refreshAfterEdit = () => { renderToday(); renderBuys(true); if (detailId && !$("#itemDetail").hidden) openDetail(detailId, true); };
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-edit]"); if (!b) return;
   const [col, id] = b.dataset.edit.split("/"), li = b.closest("li"), isSale = col === "sales";
   const r = (isSale ? sales : buys).find(x => x.id === id); if (!r || !li) return;
   const k = isSale ? kindOf(r) : (isBSmp(r) ? "smpIn" : "buy"), noR = k === "sample" || k === "sampleBack";
   const kName = {sale:"Sale", sample:"Sample given", return:"Return", sampleBack:"Sample returned", buy:"Purchase", smpIn:"Sample received"}[k];
-  const f = x => 'e_' + x + '_' + id;
+  const uid = ++editNo, f = x => 'e_' + x + '_' + uid;
   li.innerHTML = '<form class="grid" style="width:100%" data-editform>'
     + '<div class="full"><b>Edit: '+esc(r.item)+'</b> <span class="tag">'+kName+'</span></div>'
+    + (isSale ? '' : '<div class="full"><label for="'+f("i")+'">Item</label><input id="'+f("i")+'" required autocomplete="off" value="'+esc(r.item)+'"></div>')
     + '<div><label for="'+f("q")+'">Pieces</label><input id="'+f("q")+'" type="number" min="1" step="1" inputmode="numeric" required value="'+Math.abs(Number(r.qty))+'"></div>'
     + (noR ? '' : '<div><label for="'+f("r")+'">'+(k==="smpIn"?'Cost per piece (₹, 0 if free)':'Rate (₹)')+'</label><input id="'+f("r")+'" type="number" min="0" step="0.01" inputmode="decimal" '+(k==="smpIn"?'':'required ')+'value="'+esc(r.rate||0)+'"></div>')
     + '<div><label for="'+f("p")+'">'+(isSale?'Party':'Supplier')+'</label><input id="'+f("p")+'" required autocomplete="off" value="'+esc(isSale?r.customer:r.supplier)+'"></div>'
@@ -738,6 +755,7 @@ document.addEventListener("click", e => {
     + '<div class="full row"><button type="submit">Save changes</button><button type="button" class="ghost" data-edit-cancel>Cancel</button></div><div class="full" data-edit-msg></div></form>';
   const fm = li.querySelector("form"), m = li.querySelector("[data-edit-msg]");
   if (isSale) suggest($("#"+f("p")), () => uniqNames([...PARTIES, ...sales.map(s=>s.customer)]).map(c => ({label:c})));
+  else suggest($("#"+f("i")), () => uniqNames(items.map(i=>i.name)).map(c => ({label:c})));
   li.querySelector("[data-edit-cancel]").addEventListener("click", refreshAfterEdit);
   $("#"+f("q")).focus();
   fm.addEventListener("submit", async ev => {
@@ -746,16 +764,35 @@ document.addEventListener("click", e => {
     if (!(q > 0)) return msg(m, "Enter the number of pieces.", false);
     if (!who) return msg(m, isSale ? "Enter the party." : "Enter the supplier.", false);
     const left = leftOf(r.itemId), oldQ = Number(r.qty) || 0;
+    /* purchase under the wrong item: move it to the right one, or correct the name if this is the item's only entry */
+    let move = null, rename = "";
+    if (!isSale) {
+      const typed = $("#"+f("i")).value, nm = fixName(typed), cur = itemById(r.itemId);
+      if (!nm) return msg(m, "Enter the item name.", false);
+      if (norm(typed) !== norm(r.item) && norm(nm) !== norm(cur ? cur.name : r.item)) {
+        const to = itemByName(nm) || itemByAlias(typed);
+        if (to && to.id !== r.itemId) {
+          if (k === "buy" && left - oldQ < 0) return msg(m, "Can't move this purchase: " + (oldQ - left) + " of its pieces are already sold or given out as " + r.item + ".", false);
+          move = to;
+        } else if (!to) {
+          const others = buys.filter(x => x.itemId===r.itemId && x.id!==r.id).length + sales.filter(x => x.itemId===r.itemId).length;
+          if (others || !cur) return msg(m, "There's no item called " + nm + ". To correct the spelling of " + r.item + " everywhere, open it in Stock and change Item name. If this is a different dhoti, delete this purchase and enter it again.", false);
+          rename = nm;
+        }
+      }
+    }
     /* stock check: a sale or sample can use what's left plus its own old pieces; a purchase can't drop below what has already gone out */
     if ((k === "sale" || k === "sample") && q > left + oldQ) return msg(m, "Only " + (left + oldQ) + " pieces available for " + r.item + ". Check the count.", false);
-    if (k === "buy" && q < oldQ - left) return msg(m, "Can't reduce below " + (oldQ - left) + " pieces: the rest are already sold or given out.", false);
+    if (k === "buy" && !move && q < oldQ - left) return msg(m, "Can't reduce below " + (oldQ - left) + " pieces: the rest are already sold or given out.", false);
     const neg = k === "return" || k === "sampleBack";
     const up = isSale
       ? {qty: neg ? -q : q, rate, customer: who, date: $("#"+f("d")).value, bill: $("#"+f("b")).value.trim(), firm: $("#"+f("f")).value}
       : {qty: q, rate, supplier: who, date: $("#"+f("d")).value, bill: $("#"+f("b")).value.trim()};
     if (isSale) { const it = itemById(r.itemId), as = it ? soldAsFor(it, who) : null; up.soldAs = as ? as.name : ""; }
     const btn = fm.querySelector("button[type=submit]"); btn.disabled = true;
-    try { await db.doc(col + "/" + id).update(up); refreshAfterEdit(); }
+    if (move) { up.itemId = move.id; up.item = move.name; up.labels = 0; }
+    try { await db.doc(col + "/" + id).update(up); if (rename) await renameItem(itemById(r.itemId), rename); refreshAfterEdit();
+      if (!isSale) msg($("#buyMsg"), move ? "Moved to " + move.name + ". Its QR is No. " + no(move.id) + ", so print new labels for these pieces." : rename ? "Name corrected to " + rename + ". The QR is the same; print new labels if the old name is on them." : "Purchase corrected. Stock updated.", true); }
     catch(err) { btn.disabled = false; msg(m, "Not saved. Check your connection and try again.", false); }
   });
 });
@@ -862,6 +899,8 @@ $("#stockList").addEventListener("click", e => { const li = e.target.closest("[d
 /* item details: loom, fabric, minimum stock and other selling names */
 const detailEdit = it => { const ln = loomFromName(it.name), fg = fabricGuess(it.name, it.id);
   return '<div class="card" style="margin:16px 0 0"><h3 style="font-size:18px">Item details</h3><div class="grid" style="margin-top:10px">'
+  + '<div class="full"><label for="eName">Item name</label><input id="eName" autocomplete="off" value="'+esc(it.name)+'"><div class="meta">Correcting the name keeps the same number and QR code.</div></div>'
+  + '<div><label for="eRack">Rack</label><input id="eRack" autocomplete="off" value="'+esc(it.rack||"")+'"></div>'
   + '<div><label for="eLoom">Loom</label><select id="eLoom"><option value="">'+(ln?'From name: '+LOOM[ln]:'Not marked')+'</option><option value="HL"'+(it.loom==="HL"?' selected':'')+'>Handloom</option><option value="PL"'+(it.loom==="PL"?' selected':'')+'>Powerloom</option></select></div>'
   + '<div><label for="eFab">Fabric'+(!it.fabric&&fg?' <span style="color:var(--claret)">(guessed, please check)</span>':'')+'</label><select id="eFab"><option value="">Not set'+(fg?' (looks like '+fg+')':'')+'</option>'+FABRICS.map(f=>'<option'+((it.fabric||fg)===f?' selected':'')+'>'+f+'</option>').join("")+'</select></div>'
   + '<div><label for="eMin">Low stock below (minimum)</label><input id="eMin" type="number" min="0" step="1" inputmode="numeric" value="'+esc(minOf(it)||"")+'" placeholder="No minimum"></div>'
@@ -874,8 +913,12 @@ const detailEdit = it => { const ln = loomFromName(it.name), fg = fabricGuess(it
 const bindEdit = it => {
   suggest($("#eAP"), () => uniqNames([...PARTIES, ...sales.map(s=>s.customer)]).map(c => ({label:c})));
   $("#eSave").addEventListener("click", async () => {
-    const up = {loom: $("#eLoom").value, fabric: $("#eFab").value, minStock: Math.max(0, parseInt($("#eMin").value,10)||0)};
-    try { await db.doc("items/"+it.id).update(up); openDetail(it.id, true); msg($("#eMsg"), "Saved.", true); } catch(e) { msg($("#eMsg"), "Not saved. Check your connection and try again.", false); }
+    const nm = fixName($("#eName").value), cur = itemById(it.id) || it, ren = nm !== cur.name;
+    if (!nm) return msg($("#eMsg"), "Enter the item name.", false);
+    const clash = ren && items.find(i => i.id !== it.id && (norm(i.name) === norm(nm) || aliasesOf(i).some(a => norm(a.name) === norm(nm))));
+    if (clash) return msg($("#eMsg"), nm + " is already item No. " + no(clash.id) + ". Edit the purchase and change its item instead.", false);
+    const up = {rack: $("#eRack").value.trim(), loom: $("#eLoom").value, fabric: $("#eFab").value, minStock: Math.max(0, parseInt($("#eMin").value,10)||0)};
+    try { await db.doc("items/"+it.id).update(up); if (ren) await renameItem(cur, nm); openDetail(it.id, true); msg($("#eMsg"), ren ? "Saved. New name: " + nm + ". Print new labels if the old name is on them." : "Saved.", true); } catch(e) { msg($("#eMsg"), "Not saved. Check your connection and try again.", false); }
   });
   $("#eAdd").addEventListener("click", async () => {
     const name = norm($("#eAN").value), party = $("#eAP").value.trim(), cur = itemById(it.id) || it, al = aliasesOf(cur);
@@ -909,17 +952,17 @@ const openDetail = (itemId, quiet) => {
 
 /* excel */
 const renderXlSum = () => {
-  $("#xlSum").innerHTML = '<div><b>'+num(items.length)+'</b><span>items with QR</span></div><div><b>'+num(items.reduce((a,i)=>a+labelsOf(i.id),0))+'</b><span>QR labels printed</span></div><div><b>'+num(sales.length)+'</b><span>sales</span></div>';
+  $("#xlSum").innerHTML = '<div><b>'+num(items.length)+'</b><span>items with QR</span></div><div><b>'+num(buys.length)+'</b><span>purchases</span></div><div><b>'+num(sales.length)+'</b><span>sales</span></div>';
 };
 const saveXl = async (label, box) => {
-  const P = [...buys].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).map(b => ({"Date":b.date,"Type":isBSmp(b)?"Sample received":"Purchase","Item no":Number(no(b.itemId)),"Item":b.item,"Supplier":b.supplier,"Bill no":b.bill||"","Qty":Number(b.qty),"Purchase rate":Number(b.rate),"Amount":isBSmp(b)?0:Number(b.qty)*Number(b.rate),"Sample cost":isBSmp(b)?Number(b.qty)*Number(b.rate||0):0,"QR labels printed":Number(b.labels||0)}));
+  const P = [...buys].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).map(b => ({"Date":b.date,"Type":isBSmp(b)?"Sample received":"Purchase","Item no":Number(no(b.itemId)),"Item":b.item,"Supplier":b.supplier,"Bill no":b.bill||"","Qty":Number(b.qty),"Purchase rate":Number(b.rate),"Amount":isBSmp(b)?0:Number(b.qty)*Number(b.rate),"Sample cost":isBSmp(b)?Number(b.qty)*Number(b.rate||0):0}));
   const S = [...sales].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).map(s => ({"Date":s.date,"Type":KIND[kindOf(s)],"Item no":Number(no(s.itemId)),"Item":s.item,"Sold as":s.soldAs||"","Customer":s.customer,"Firm":s.firm==="MANJU"?"Manju Fabrics":"MF Dhothis","Bill no":s.bill||"","Qty":Number(s.qty),"Rate":Number(s.rate),"Amount":isSmp(s)?0:Number(s.qty)*Number(s.rate),"Cost value":Math.round(Number(s.qty)*Number(s.buyRate||0)*100)/100}));
-  const T = [...items].sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(i => { const av = Math.round(avgOf(i.id)*100)/100, lf = leftOf(i.id); return {"Item no":Number(no(i.id)),"Item":i.name,"Loom":LOOM[loomOf(i)]||"","Fabric":i.fabric||"","Other names":aliasesOf(i).map(a=>a.name+(a.party?" ("+a.party+")":"")).join(", "),"Rack":i.rack||"","Min stock":minOf(i)||"","Purchased":boughtOf(i.id),"Samples received":smpInOf(i.id),"Sold":soldOf(i.id),"Samples with parties":smpOutOf(i.id),"Left":lf,"Avg purchase rate":av,"Stock value":Math.round(lf*av*100)/100,"Sales amount":Math.round(salesAmtOf(i.id)*100)/100,"QR labels printed":labelsOf(i.id)}; });
+  const T = [...items].sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(i => { const av = Math.round(avgOf(i.id)*100)/100, lf = leftOf(i.id); return {"Item no":Number(no(i.id)),"Item":i.name,"Loom":LOOM[loomOf(i)]||"","Fabric":i.fabric||"","Other names":aliasesOf(i).map(a=>a.name+(a.party?" ("+a.party+")":"")).join(", "),"Rack":i.rack||"","Min stock":minOf(i)||"","Purchased":boughtOf(i.id),"Samples received":smpInOf(i.id),"Sold":soldOf(i.id),"Samples with parties":smpOutOf(i.id),"Left":lf,"Avg purchase rate":av,"Stock value":Math.round(lf*av*100)/100,"Sales amount":Math.round(salesAmtOf(i.id)*100)/100}; });
   const wb = XLSX.utils.book_new();
   const add = (rows, name, heads) => { const ws = XLSX.utils.json_to_sheet(rows, {header: heads}); ws["!cols"] = heads.map(h => ({wch: Math.min(40, Math.max(10, h.length+2, ...rows.map(r=>String(r[h]??"").length+2)))})); XLSX.utils.book_append_sheet(wb, ws, name); };
-  add(P, "Purchases", ["Date","Type","Item no","Item","Supplier","Bill no","Qty","Purchase rate","Amount","Sample cost","QR labels printed"]);
+  add(P, "Purchases", ["Date","Type","Item no","Item","Supplier","Bill no","Qty","Purchase rate","Amount","Sample cost"]);
   add(S, "Sales", ["Date","Type","Item no","Item","Sold as","Customer","Firm","Bill no","Qty","Rate","Amount","Cost value"]);
-  add(T, "Stock", ["Item no","Item","Loom","Fabric","Other names","Rack","Min stock","Purchased","Samples received","Sold","Samples with parties","Left","Avg purchase rate","Stock value","Sales amount","QR labels printed"]);
+  add(T, "Stock", ["Item no","Item","Loom","Fabric","Other names","Rack","Min stock","Purchased","Samples received","Sold","Samples with parties","Left","Avg purchase rate","Stock value","Sales amount"]);
   const buf = XLSX.write(wb, {bookType:"xlsx", type:"array"});
   try { await dl.save({filename:"MF DHOTHIS " + label + " " + today() + ".xlsx", data: new Blob([buf])}); msg(box, "Excel saved.", true); return true; }
   catch(e) { msg(box, "Couldn't save: " + (e.message||e.code||e), false); return false; }
