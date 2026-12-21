@@ -46,6 +46,7 @@ nav button[aria-selected=true]{background:var(--teal);color:#fff}
 <button role="tab" data-tab="sell" aria-selected="true">Sell</button>
 <button role="tab" data-tab="buy" aria-selected="false">Purchase</button>
 <button role="tab" data-tab="stock" aria-selected="false">Stock</button>
+<button role="tab" data-tab="defect" aria-selected="false">Defective</button>
 <button role="tab" data-tab="report" aria-selected="false">Report</button>
 <button role="tab" data-tab="excel" aria-selected="false">Excel</button>
 </nav>
@@ -235,6 +236,7 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 <div class="lot" id="sellItem"></div>
 <div class="mode"><button type="button" id="mSale" aria-pressed="true">Sale</button><button type="button" class="s" id="mSmp" aria-pressed="false">Sample</button><button type="button" class="r" id="mRet" aria-pressed="false">Return</button></div>
 <button type="button" class="ghost" id="mBuy" style="width:100%;margin:8px 0">+ Add new stock of this item (supplier, quantity, rate)</button>
+<button type="button" class="ghost" id="mDef" style="width:100%;margin:0 0 8px">Mark pieces of this item as defective</button>
 <form id="sellForm" class="grid" style="margin-top:14px">
 <div><label for="sQty" id="sQtyL">Quantity selling (scan once, type the count)</label><input id="sQty" type="number" min="1" step="1" inputmode="numeric" required></div>
 <div id="sRateW"><label for="sRate">Rate (₹ per piece)</label><input id="sRate" type="number" min="0" step="0.01" inputmode="decimal" required></div>
@@ -295,6 +297,26 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 <div class="card" id="itemDetail" hidden></div>
 </section>
 
+<section data-panel="defect" hidden>
+<h2 class="big">Defective pieces</h2>
+<p class="meta">Defective pieces come out of stock at once, so they can't be sold by mistake. They are not counted as sales. If a customer sent the piece back, save it as a Return in Sell first, then mark it here.</p>
+<form id="dfForm" class="grid card">
+<div class="full"><label for="dfItem">Item name or number</label><input id="dfItem" autocomplete="off" required><div class="meta" id="dfHint" style="margin-top:4px"></div></div>
+<div><label for="dfQty">Defective pieces</label><input id="dfQty" type="number" min="1" step="1" inputmode="numeric" required></div>
+<div><label for="dfWhy">Reason</label><select id="dfWhy"><option>Stain</option><option>Tear or hole</option><option>Weaving fault</option><option>Wrong border or design</option><option>Wrong size</option><option>Other</option></select></div>
+<div class="full"><label for="dfSup">Supplier or weaver</label><input id="dfSup" autocomplete="off" required></div>
+<div><label for="dfDate">Date</label><input id="dfDate" type="date" required></div>
+<div><label for="dfNote">Note (optional)</label><input id="dfNote" autocomplete="off"></div>
+<div class="full"><button type="submit" class="red" style="width:100%">Mark as defective</button></div>
+</form>
+<div id="dfMsg"></div>
+<div class="sum" id="dfSum" style="margin-top:14px"></div>
+<div style="margin-top:10px"><label for="dfShow">Show</label><select id="dfShow"><option value="wait">Waiting for a decision</option><option value="">All defective entries</option></select></div>
+<ul class="list" id="dfList"></ul>
+<h3 style="font-size:20px;margin-top:20px">By supplier or weaver</h3>
+<div class="scroll"><table class="rt" id="dfSupT"></table></div>
+</section>
+
 <section data-panel="report" hidden>
 <h2 class="big">Sales report</h2>
 <div class="row" style="margin-top:12px">
@@ -324,7 +346,7 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 
 <section data-panel="excel" hidden>
 <h2 class="big">Download Excel</h2>
-<p>One workbook with three sheets: <b>Purchases</b> (every purchase and sample received, with supplier and rate), <b>Sales</b> (every sale, return and sample with customer and rate; samples have no amount) and <b>Stock</b> (one row per QR code: pieces sold, sales amount, pieces left in each item and their value at average purchase rate).</p>
+<p>One workbook with four sheets: <b>Purchases</b> (every purchase and sample received, with supplier and rate; defective pieces sent back are minus rows), <b>Sales</b> (every sale, return and sample with customer and rate; samples have no amount) and <b>Stock</b> (one row per QR code: pieces sold, sales amount, pieces left in each item and their value at average purchase rate) and <b>Defective</b> (every defective entry and what happened to it).</p>
 <div class="sum" id="xlSum"></div>
 <button id="xlBtn" style="width:100%">Download MF DHOTHIS stock.xlsx</button>
 <div id="xlMsg"></div>
@@ -377,7 +399,7 @@ const norm = s => String(s||"").trim().replace(/\s+/g," ").toUpperCase();
 const msg = (el, text, ok) => { el.innerHTML = '<div class="msg '+(ok?"ok":"bad")+'"></div>'; el.firstChild.textContent = text; };
 const smallBtn = 'style="min-height:34px;padding:4px 10px;font-size:14px;margin-top:4px"';
 
-let db = null, items = [], buys = [], sales = [], current = null, pending = null, mode = "sale";
+let db = null, items = [], buys = [], sales = [], defects = [], current = null, pending = null, mode = "sale";
 const ready = {items:false, buys:false, sales:false};
 const allReady = () => ready.items && ready.buys && ready.sales;
 
@@ -429,9 +451,14 @@ const boughtOf = id => buys.filter(b => b.itemId===id && b.kind !== "sample").re
 const kindOf = s => s.kind || (Number(s.qty) < 0 ? "return" : "sale");
 const isSmp = s => { const k = kindOf(s); return k === "sample" || k === "sampleBack"; };
 const KIND = {sale:"Sale", return:"Return", sample:"Sample", sampleBack:"Sample back"};
-const kindTag = s => { const k = kindOf(s); return k==="sale" ? "" : '<span class="tag '+(isSmp(s)?"smp":"low")+'">'+KIND[k]+'</span>'; };
+const kindTag = s => { const k = kindOf(s); return k==="sale" ? (s.seconds ? '<span class="tag amber">Seconds</span>' : "") : '<span class="tag '+(isSmp(s)?"smp":"low")+'">'+KIND[k]+'</span>'; };
 const billed = () => sales.filter(s => !isSmp(s));
-const outOf = id => sales.filter(s => s.itemId===id).reduce((a,s)=>a+Number(s.qty||0),0);
+/* defective pieces live in the sales collection with kind "defect" but are kept out of the sales list everywhere.
+   dq = pieces marked, qty = pieces still out of stock because of this entry, parts = what happened to them */
+const partSum = (d, t) => (d.parts||[]).filter(p => p.t===t).reduce((a,p)=>a+Number(p.q||0),0);
+const defWait = d => Number(d.dq||0) - (d.parts||[]).reduce((a,p)=>a+Number(p.q||0),0);
+const defOutOf = id => defects.filter(d => d.itemId===id).reduce((a,d)=>a+Number(d.qty||0),0);
+const outOf = id => defOutOf(id) + sales.filter(s => s.itemId===id).reduce((a,s)=>a+Number(s.qty||0),0);
 const soldOf = id => billed().filter(s => s.itemId===id).reduce((a,s)=>a+Number(s.qty||0),0);
 const smpOutOf = (id, cust) => sales.filter(s => isSmp(s) && (!id || s.itemId===id) && (!cust || norm(s.customer)===cust)).reduce((a,s)=>a+Number(s.qty||0),0);
 const leftOf = id => boughtOf(id) - outOf(id);
@@ -487,7 +514,7 @@ $("#bFab").innerHTML = '<option value="">Not set</option>' + FABRICS.map(f=>'<op
 const renderAll = () => {
   if (!$("#clrBox").hidden) clrRender();
   if (!allReady()) return;
-  fillLists(); renderToday(); renderBuys(); renderStock(); renderXlSum(); renderReport(); buyHint();
+  fillLists(); renderToday(); renderBuys(); renderDefects(); renderStock(); renderXlSum(); renderReport(); buyHint();
   if (current && itemById(current.id)) openItem(current.id, true);
   if (pending) { const p = pending; pending = null; openFromCode(p); }
 };
@@ -625,7 +652,7 @@ $("#mBuy").addEventListener("click", () => { if (!current) return; show("buy"); 
 const suggestRate = () => {
   if (!current) return;
   const cust = norm($("#sCust").value);
-  const same = sales.filter(s => s.itemId===current.id && kindOf(s)==="sale").sort((a,b)=>(b.ts||0)-(a.ts||0));
+  const same = sales.filter(s => s.itemId===current.id && kindOf(s)==="sale" && !s.seconds).sort((a,b)=>(b.ts||0)-(a.ts||0));
   const hit = (cust && same.find(s => norm(s.customer)===cust)) || same[0];
   if (hit && !$("#sRate").dataset.typed) $("#sRate").value = hit.rate;
   const as = soldAsFor(current, $("#sCust").value), el = $("#sAs");
@@ -709,7 +736,7 @@ $("#sellForm").addEventListener("submit", async e => {
 });
 
 const armDelete = async (b, path) => {
-  if (b.dataset.armed) { b.disabled = true; try { await db.doc(path).delete(); } catch(err) { b.disabled=false; b.textContent="Failed"; } }
+  if (b.dataset.armed) { b.disabled = true; try { const s = path.startsWith("sales/") && sales.find(x => "sales/"+x.id === path); if (s && s.defId && defects.some(d => d.id===s.defId)) await undoPart(s.defId, s.id); else await db.doc(path).delete(); } catch(err) { b.disabled=false; b.textContent="Failed"; } }
   else { b.dataset.armed = "1"; b.textContent = "Tap again"; b.className = "red"; }
 };
 
@@ -732,6 +759,7 @@ const renameItem = async (it, name) => {
   const ops = [b => b.update(db.doc("items/"+it.id), {name})];
   buys.filter(x => x.itemId===it.id).forEach(x => ops.push(b => b.update(db.doc("buys/"+x.id), {item: name})));
   sales.filter(x => x.itemId===it.id).forEach(x => ops.push(b => b.update(db.doc("sales/"+x.id), {item: name})));
+  defects.filter(x => x.itemId===it.id).forEach(x => ops.push(b => b.update(db.doc("sales/"+x.id), {item: name})));
   for (let i=0;i<ops.length;i+=400) { const b = db.batch(); ops.slice(i,i+400).forEach(f => f(b)); await b.commit(); }
 };
 let editNo = 0;
@@ -763,6 +791,7 @@ document.addEventListener("click", e => {
     const q = parseInt($("#"+f("q")).value, 10), rate = noR ? 0 : Number($("#"+f("r")).value || 0), who = $("#"+f("p")).value.trim();
     if (!(q > 0)) return msg(m, "Enter the number of pieces.", false);
     if (!who) return msg(m, isSale ? "Enter the party." : "Enter the supplier.", false);
+    if (r.defId && q !== Number(r.qty)) return msg(m, "This is a seconds sale. To change the pieces, tap Undo in the Defective tab and enter it again.", false);
     const left = leftOf(r.itemId), oldQ = Number(r.qty) || 0;
     /* purchase under the wrong item: move it to the right one, or correct the name if this is the item's only entry */
     let move = null, rename = "";
@@ -775,7 +804,7 @@ document.addEventListener("click", e => {
           if (k === "buy" && left - oldQ < 0) return msg(m, "Can't move this purchase: " + (oldQ - left) + " of its pieces are already sold or given out as " + r.item + ".", false);
           move = to;
         } else if (!to) {
-          const others = buys.filter(x => x.itemId===r.itemId && x.id!==r.id).length + sales.filter(x => x.itemId===r.itemId).length;
+          const others = buys.filter(x => x.itemId===r.itemId && x.id!==r.id).length + sales.filter(x => x.itemId===r.itemId).length + defects.filter(x => x.itemId===r.itemId).length;
           if (others || !cur) return msg(m, "There's no item called " + nm + ". To correct the spelling of " + r.item + " everywhere, open it in Stock and change Item name. If this is a different dhoti, delete this purchase and enter it again.", false);
           rename = nm;
         }
@@ -940,8 +969,8 @@ const openDetail = (itemId, quiet) => {
   const bs = buys.filter(b=>b.itemId===it.id).sort((a,b)=>(b.ts||0)-(a.ts||0)), ss = sales.filter(s=>s.itemId===it.id).sort((a,b)=>(b.ts||0)-(a.ts||0));
   const d = $("#itemDetail"); d.hidden = false; detailId = it.id;
   d.innerHTML = labelHtml(it, 1)
-    + '<div class="row" style="margin-top:12px"><button id="dSell">Sell, sample or return this item</button>'+(bs.length||ss.length?'':'<button class="ghost" data-del="items/'+esc(it.id)+'">Delete item</button>')+'</div>'
-    + '<div class="sum" style="margin-top:14px"><div><b>'+esc(num(boughtOf(it.id)))+'</b><span>bought</span></div><div><b>'+esc(num(soldOf(it.id)))+'</b><span>sold</span></div><div><b>'+esc(money(salesAmtOf(it.id)))+'</b><span>sales amount</span></div>'+(smpOutOf(it.id)?'<div><b>'+esc(num(smpOutOf(it.id)))+'</b><span>samples with parties</span></div>':'')+'</div>'
+    + '<div class="row" style="margin-top:12px"><button id="dSell">Sell, sample or return this item</button>'+(bs.length||ss.length||defects.some(x=>x.itemId===it.id)?'':'<button class="ghost" data-del="items/'+esc(it.id)+'">Delete item</button>')+'</div>'
+    + '<div class="sum" style="margin-top:14px"><div><b>'+esc(num(boughtOf(it.id)))+'</b><span>bought</span></div><div><b>'+esc(num(soldOf(it.id)))+'</b><span>sold</span></div><div><b>'+esc(money(salesAmtOf(it.id)))+'</b><span>sales amount</span></div>'+(smpOutOf(it.id)?'<div><b>'+esc(num(smpOutOf(it.id)))+'</b><span>samples with parties</span></div>':'')+(defOutOf(it.id)?'<div class="warn"><b>'+esc(num(defOutOf(it.id)))+'</b><span>defective, out of stock</span></div>':'')+'</div>'
     + detailEdit(it)
     + '<h3 style="font-size:18px;margin-top:18px">Purchases and samples received</h3><ul class="list">' + (bs.length ? bs.map(b=>'<li><div><b>'+esc(b.supplier)+'</b>'+(isBSmp(b)?'<span class="tag smp">Sample received</span>':'')+'<div class="meta">'+esc(b.date)+(b.bill?' · bill '+esc(b.bill):'')+'</div></div><div class="num">'+esc(num(b.qty))+(isBSmp(b)?' pcs'+(Number(b.rate)?' · cost '+esc(money(b.qty*b.rate)):''):' × '+esc(money(b.rate)))+'<div><button class="ghost" data-edit="buys/'+esc(b.id)+'" '+smallBtn+'>Edit</button> <button class="ghost" data-del="buys/'+esc(b.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("") : '<li><span class="meta">None.</span></li>') + '</ul>'
     + '<h3 style="font-size:18px;margin-top:18px">Sales, samples and returns</h3><ul class="list">' + (ss.length ? ss.map(s=>'<li><div><b>'+esc(s.customer)+'</b>'+(s.soldAs?' <span class="meta">as '+esc(s.soldAs)+'</span>':'')+kindTag(s)+'<div class="meta">'+esc(s.date)+(s.bill?' · bill '+esc(s.bill):'')+'</div></div><div class="num">'+esc(num(s.qty))+(isSmp(s)?' pcs':' × '+esc(money(s.rate)))+'<div><button class="ghost" data-edit="sales/'+esc(s.id)+'" '+smallBtn+'>Edit</button> <button class="ghost" data-del="sales/'+esc(s.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("") : '<li><span class="meta">None yet.</span></li>') + '</ul>';
@@ -950,19 +979,115 @@ const openDetail = (itemId, quiet) => {
   if (!quiet) d.scrollIntoView({block:"start",behavior:"smooth"});
 };
 
+/* defective pieces */
+const OUT = {supplier:"Returned to supplier", repaired:"Repaired, back in stock", seconds:"Sold as seconds", thrown:"Thrown away"};
+$("#dfDate").value = today();
+const dfFind = () => { const v = $("#dfItem").value.trim(); if (!v) return null; return itemByName(v) || itemByName(fixName(v)) || itemByAlias(v) || (/^\d+$/.test(v) ? items.find(i => Number(no(i.id))===Number(v)) : null) || null; };
+const dfSet = () => {
+  const it = dfFind(), v = $("#dfItem").value.trim();
+  $("#dfHint").textContent = it ? it.name + " (No. " + no(it.id) + "), " + num(leftOf(it.id)) + " in stock" : v ? "Not found yet. Pick the item from the list." : "";
+  if (it && !$("#dfSup").dataset.typed) { const last = buys.filter(b => b.itemId===it.id && !isBSmp(b)).sort((a,b)=>(b.ts||0)-(a.ts||0))[0]; $("#dfSup").value = last ? last.supplier : ""; }
+};
+suggest($("#dfItem"), () => items.map(i => ({label:i.name, note: num(leftOf(i.id)) + " in stock"})), () => setTimeout(dfSet, 0));
+suggest($("#dfSup"), () => uniqNames(buys.map(b=>b.supplier)).map(c => ({label:c})));
+["input","change"].forEach(ev => $("#dfItem").addEventListener(ev, dfSet));
+$("#dfSup").addEventListener("input", () => $("#dfSup").dataset.typed = "1");
+$("#mDef").addEventListener("click", () => { if (!current) return; show("defect"); $("#dfItem").value = current.name; delete $("#dfSup").dataset.typed; $("#dfMsg").innerHTML = ""; dfSet(); $("#dfQty").focus(); });
+$("#dfForm").addEventListener("submit", async e => {
+  e.preventDefault(); if (!db) return;
+  const it = dfFind(), q = parseInt($("#dfQty").value,10), sup = $("#dfSup").value.trim();
+  if (!it) return msg($("#dfMsg"), "Item not found. Pick it from the list.", false);
+  if (!(q > 0)) return msg($("#dfMsg"), "Enter how many pieces are defective.", false);
+  if (!sup) return msg($("#dfMsg"), "Enter the supplier or weaver.", false);
+  if (q > leftOf(it.id)) return msg($("#dfMsg"), "Only " + leftOf(it.id) + " in stock for " + it.name + ". If a customer sent the piece back, save the Return first.", false);
+  const b = buys.filter(x => x.itemId===it.id && !isBSmp(x) && norm(x.supplier)===norm(sup)).sort((x,y)=>(y.ts||0)-(x.ts||0))[0];
+  const ts = Date.now(), id = "d" + ts + Math.random().toString(36).slice(2,6), btn = e.submitter; if (btn) btn.disabled = true;
+  try {
+    await db.doc("sales/"+id).set({id, kind:"defect", itemId: it.id, item: it.name, supplier: sup, reason: $("#dfWhy").value, note: $("#dfNote").value.trim(), dq: q, qty: q, rate: 0, buyRate: b ? Number(b.rate||0) : Math.round(avgOf(it.id)*100)/100, customer: "", parts: [], date: $("#dfDate").value, ts});
+    ["#dfItem","#dfQty","#dfSup","#dfNote"].forEach(s => $(s).value = ""); delete $("#dfSup").dataset.typed; $("#dfHint").textContent = "";
+    msg($("#dfMsg"), q + " × " + it.name + " marked as defective and taken out of stock.", true);
+  } catch(err) { msg($("#dfMsg"), "Not saved. Check your connection and try again.", false); }
+  if (btn) btn.disabled = false;
+});
+/* qty left out of stock = marked - repaired (back in stock) - seconds (its own sale takes them out) */
+const defQty = (dq, parts) => Number(dq) - parts.filter(p => p.t==="repaired" || p.t==="seconds").reduce((a,p)=>a+Number(p.q),0);
+const undoPart = async (defId, partId) => {
+  const d = defects.find(x => x.id===defId), p = d && (d.parts||[]).find(x => x.id===partId); if (!p) return;
+  if (p.t==="repaired" && leftOf(d.itemId) < p.q) throw new Error("The repaired pieces are already sold");
+  const parts = d.parts.filter(x => x.id!==partId), b = db.batch();
+  b.update(db.doc("sales/"+defId), {parts, qty: defQty(d.dq, parts)});
+  if (p.t==="seconds") b.delete(db.doc("sales/"+partId));
+  await b.commit();
+};
+const renderDefects = force => {
+  const w = defects.reduce((a,d)=>a+defWait(d),0), val = (t) => defects.reduce((a,d)=>a+partSum(d,t)*Number(d.buyRate||0),0), pcs = t => defects.reduce((a,d)=>a+partSum(d,t),0);
+  $("#dfSum").innerHTML = '<div class="'+(w?'warn':'')+'"><b>'+num(w)+'</b><span>pieces waiting</span></div><div><b>'+num(pcs("supplier"))+'</b><span>returned to suppliers · '+money(val("supplier"))+'</span></div><div><b>'+num(pcs("thrown"))+'</b><span>thrown away · loss '+money(val("thrown"))+'</span></div><div><b>'+num(pcs("repaired"))+'</b><span>repaired</span></div><div><b>'+num(pcs("seconds"))+'</b><span>sold as seconds</span></div>';
+  const g = new Map(); defects.forEach(d => { const k = norm(d.supplier), x = g.get(k) || {n:d.supplier, q:0, w:0, b:0}; x.q += Number(d.dq||0); x.w += defWait(d); g.set(k, x); });
+  g.forEach((x,k) => x.b = buys.filter(b => !isBSmp(b) && norm(b.supplier)===k).reduce((a,b)=>a+Number(b.qty||0),0));
+  $("#dfSupT").innerHTML = '<thead><tr><th>Supplier</th><th>Defective</th><th>Waiting</th><th>% of bought</th></tr></thead><tbody>' + (g.size ? [...g.values()].sort((a,b)=>b.q-a.q).map(x => '<tr><td>'+esc(x.n)+'</td><td>'+num(x.q)+'</td><td>'+num(x.w)+'</td><td>'+(x.b ? (x.q*100/x.b).toFixed(1)+'%' : '–')+'</td></tr>').join("") : '<tr><td colspan="4" class="meta">None yet.</td></tr>') + '</tbody>';
+  if (!force && $("#dfList [data-outform]")) return; /* don't wipe a form being filled */
+  const list = [...defects].filter(d => !$("#dfShow").value || defWait(d) > 0).sort((a,b)=>(b.ts||0)-(a.ts||0));
+  $("#dfList").innerHTML = list.length ? list.map(d => { const wt = defWait(d);
+    return '<li data-df="'+esc(d.id)+'"><div><b>'+esc(d.item)+'</b> <span class="tag low">'+esc(d.reason)+'</span><div class="meta">'+esc(d.supplier)+' · '+esc(d.date)+(d.note?' · '+esc(d.note):'')+'</div>'
+      + (d.parts||[]).map(p => '<div class="meta" style="margin-top:4px">'+esc(OUT[p.t])+': <b>'+num(p.q)+'</b> · '+esc(p.date)+(p.note?' · '+esc(p.note):'')+' <button class="ghost" data-undo="'+esc(p.id)+'" '+smallBtn+'>Undo</button></div>').join("")
+      + '</div><div class="num">'+num(d.dq)+' pcs<div class="meta">'+(wt ? num(wt)+' waiting' : 'All settled')+'</div>'
+      + (wt ? '<div><button data-settle '+smallBtn+'>What happened?</button></div>' : '')
+      + ((d.parts||[]).length ? '' : '<div><button class="ghost" data-del="sales/'+esc(d.id)+'" '+smallBtn+'>Delete</button></div>') + '</div></li>'; }).join("")
+    : '<li><span class="meta">'+(defects.length ? "Nothing waiting. Choose All to see settled entries." : "No defective pieces noted.")+'</span></li>';
+};
+$("#dfShow").addEventListener("change", () => renderDefects(true));
+$("#dfList").addEventListener("click", async e => {
+  const li = e.target.closest("[data-df]"), d = li && defects.find(x => x.id===li.dataset.df); if (!d) return;
+  const u = e.target.closest("[data-undo]");
+  if (u) {
+    if (!u.dataset.armed) { u.dataset.armed = "1"; u.textContent = "Tap again"; u.className = "red"; return; }
+    u.disabled = true; try { await undoPart(d.id, u.dataset.undo); renderDefects(true); msg($("#dfMsg"), "Undone. The pieces are waiting again.", true); } catch(err) { renderDefects(true); msg($("#dfMsg"), "Couldn't undo: " + (err.message||err.code||err) + ".", false); }
+    return;
+  }
+  if (!e.target.closest("[data-settle]")) return;
+  renderDefects(true); const box = $('#dfList [data-df="'+d.id+'"]'), wt = defWait(d);
+  box.innerHTML = '<form class="grid" style="grid-column:1/-1;width:100%" data-outform><div class="full"><b>'+esc(d.item)+'</b> <span class="meta">'+num(wt)+' waiting</span></div>'
+    + '<div class="full"><label for="oT">What happened?</label><select id="oT">'+Object.entries(OUT).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join("")+'</select></div>'
+    + '<div><label for="oQ">Pieces</label><input id="oQ" type="number" min="1" max="'+wt+'" step="1" inputmode="numeric" required value="'+wt+'"></div><div><label for="oD">Date</label><input id="oD" type="date" required value="'+today()+'"></div>'
+    + '<div class="oS" hidden><label for="oR">Seconds rate (₹ per piece)</label><input id="oR" type="number" min="0" step="0.01" inputmode="decimal"></div><div class="oS" hidden><label for="oF">Firm</label><select id="oF"><option value="MF">MF Dhothis</option><option value="MANJU">Manju Fabrics</option></select></div><div class="full oS" hidden><label for="oC">Sold to (customer)</label><input id="oC" autocomplete="off"></div>'
+    + '<div class="full"><label for="oN" id="oNL">Bill or note (optional)</label><input id="oN" autocomplete="off"></div><div class="full row"><button type="submit">Save</button><button type="button" class="ghost" id="oX">Cancel</button></div><div class="full" id="oMsg"></div></form>';
+  suggest($("#oC"), () => uniqNames([...PARTIES, ...sales.map(s=>s.customer)]).map(c => ({label:c})));
+  $("#oT").addEventListener("change", () => box.querySelectorAll(".oS").forEach(x => x.hidden = $("#oT").value!=="seconds"));
+  $("#oX").addEventListener("click", () => renderDefects(true));
+  box.querySelector("form").addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const cur = defects.find(x => x.id===d.id); if (!cur) return renderDefects(true);
+    const t = $("#oT").value, q = parseInt($("#oQ").value,10), rate = Number($("#oR").value), who = $("#oC").value.trim(), date = $("#oD").value, note = $("#oN").value.trim();
+    if (!(q > 0) || q > defWait(cur)) return msg($("#oMsg"), "Only " + defWait(cur) + " pieces are waiting.", false);
+    if (t==="seconds" && (!(rate > 0) || !who)) return msg($("#oMsg"), "Enter the seconds rate and the customer.", false);
+    const ts = Date.now(), id = "s" + ts + Math.random().toString(36).slice(2,6), parts = [...(cur.parts||[]), {id, t, q, date, note: t==="seconds" ? who + " at " + money(rate) + (note ? ", " + note : "") : note}], b = db.batch();
+    b.update(db.doc("sales/"+cur.id), {parts, qty: defQty(cur.dq, parts)});
+    if (t==="seconds") b.set(db.doc("sales/"+id), {id, kind:"sale", seconds:true, defId: cur.id, itemId: cur.itemId, item: cur.item, soldAs:"", buyRate: Number(cur.buyRate||0), qty: q, rate, ret:false, customer: who, date, bill: note, firm: $("#oF").value, ts});
+    ev.submitter && (ev.submitter.disabled = true);
+    try { await b.commit(); renderDefects(true);
+      msg($("#dfMsg"), {supplier: q + (q===1 ? " piece " : " pieces ") + "returned to " + cur.supplier + ". " + money(q*Number(cur.buyRate||0)) + " taken off the purchase amount.", repaired: q + (q===1 ? " piece " : " pieces ") + "repaired and back in stock.", seconds: q + (q===1 ? " piece " : " pieces ") + "sold as seconds to " + who + " (" + money(q*rate) + ").", thrown: q + (q===1 ? " piece " : " pieces ") + "thrown away. Loss " + money(q*Number(cur.buyRate||0)) + "."}[t], true);
+    } catch(err) { ev.submitter && (ev.submitter.disabled = false); msg($("#oMsg"), "Not saved. Check your connection and try again.", false); }
+  });
+});
+
 /* excel */
 const renderXlSum = () => {
   $("#xlSum").innerHTML = '<div><b>'+num(items.length)+'</b><span>items with QR</span></div><div><b>'+num(buys.length)+'</b><span>purchases</span></div><div><b>'+num(sales.length)+'</b><span>sales</span></div>';
 };
 const saveXl = async (label, box) => {
   const P = [...buys].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).map(b => ({"Date":b.date,"Type":isBSmp(b)?"Sample received":"Purchase","Item no":Number(no(b.itemId)),"Item":b.item,"Supplier":b.supplier,"Bill no":b.bill||"","Qty":Number(b.qty),"Purchase rate":Number(b.rate),"Amount":isBSmp(b)?0:Number(b.qty)*Number(b.rate),"Sample cost":isBSmp(b)?Number(b.qty)*Number(b.rate||0):0}));
-  const S = [...sales].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).map(s => ({"Date":s.date,"Type":KIND[kindOf(s)],"Item no":Number(no(s.itemId)),"Item":s.item,"Sold as":s.soldAs||"","Customer":s.customer,"Firm":s.firm==="MANJU"?"Manju Fabrics":"MF Dhothis","Bill no":s.bill||"","Qty":Number(s.qty),"Rate":Number(s.rate),"Amount":isSmp(s)?0:Number(s.qty)*Number(s.rate),"Cost value":Math.round(Number(s.qty)*Number(s.buyRate||0)*100)/100}));
-  const T = [...items].sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(i => { const av = Math.round(avgOf(i.id)*100)/100, lf = leftOf(i.id); return {"Item no":Number(no(i.id)),"Item":i.name,"Loom":LOOM[loomOf(i)]||"","Fabric":i.fabric||"","Other names":aliasesOf(i).map(a=>a.name+(a.party?" ("+a.party+")":"")).join(", "),"Rack":i.rack||"","Min stock":minOf(i)||"","Purchased":boughtOf(i.id),"Samples received":smpInOf(i.id),"Sold":soldOf(i.id),"Samples with parties":smpOutOf(i.id),"Left":lf,"Avg purchase rate":av,"Stock value":Math.round(lf*av*100)/100,"Sales amount":Math.round(salesAmtOf(i.id)*100)/100}; });
+  /* pieces sent back to the supplier: minus rows, so the purchase amount comes down */
+  defects.forEach(d => (d.parts||[]).filter(p => p.t==="supplier").forEach(p => P.push({"Date":p.date,"Type":"Defective returned","Item no":Number(no(d.itemId)),"Item":d.item,"Supplier":d.supplier,"Bill no":p.note||"","Qty":-Number(p.q),"Purchase rate":Number(d.buyRate||0),"Amount":-Number(p.q)*Number(d.buyRate||0),"Sample cost":0})));
+  P.sort((a,b)=>String(a.Date||"").localeCompare(String(b.Date||"")));
+  const DF = [...defects].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).map(d => ({"Date":d.date,"Item no":Number(no(d.itemId)),"Item":d.item,"Supplier":d.supplier,"Reason":d.reason,"Note":d.note||"","Pieces":Number(d.dq),"Waiting":defWait(d),"Returned to supplier":partSum(d,"supplier"),"Repaired":partSum(d,"repaired"),"Sold as seconds":partSum(d,"seconds"),"Thrown away":partSum(d,"thrown"),"Cost per piece":Number(d.buyRate||0),"Cost returned":partSum(d,"supplier")*Number(d.buyRate||0),"Loss (thrown away)":partSum(d,"thrown")*Number(d.buyRate||0)}));
+  const S = [...sales].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).map(s => ({"Date":s.date,"Type":s.seconds?"Sale (seconds)":KIND[kindOf(s)],"Item no":Number(no(s.itemId)),"Item":s.item,"Sold as":s.soldAs||"","Customer":s.customer,"Firm":s.firm==="MANJU"?"Manju Fabrics":"MF Dhothis","Bill no":s.bill||"","Qty":Number(s.qty),"Rate":Number(s.rate),"Amount":isSmp(s)?0:Number(s.qty)*Number(s.rate),"Cost value":Math.round(Number(s.qty)*Number(s.buyRate||0)*100)/100}));
+  const T = [...items].sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(i => { const av = Math.round(avgOf(i.id)*100)/100, lf = leftOf(i.id); return {"Item no":Number(no(i.id)),"Item":i.name,"Loom":LOOM[loomOf(i)]||"","Fabric":i.fabric||"","Other names":aliasesOf(i).map(a=>a.name+(a.party?" ("+a.party+")":"")).join(", "),"Rack":i.rack||"","Min stock":minOf(i)||"","Purchased":boughtOf(i.id),"Samples received":smpInOf(i.id),"Sold":soldOf(i.id),"Samples with parties":smpOutOf(i.id),"Defective out":defOutOf(i.id),"Left":lf,"Avg purchase rate":av,"Stock value":Math.round(lf*av*100)/100,"Sales amount":Math.round(salesAmtOf(i.id)*100)/100}; });
   const wb = XLSX.utils.book_new();
   const add = (rows, name, heads) => { const ws = XLSX.utils.json_to_sheet(rows, {header: heads}); ws["!cols"] = heads.map(h => ({wch: Math.min(40, Math.max(10, h.length+2, ...rows.map(r=>String(r[h]??"").length+2)))})); XLSX.utils.book_append_sheet(wb, ws, name); };
   add(P, "Purchases", ["Date","Type","Item no","Item","Supplier","Bill no","Qty","Purchase rate","Amount","Sample cost"]);
   add(S, "Sales", ["Date","Type","Item no","Item","Sold as","Customer","Firm","Bill no","Qty","Rate","Amount","Cost value"]);
-  add(T, "Stock", ["Item no","Item","Loom","Fabric","Other names","Rack","Min stock","Purchased","Samples received","Sold","Samples with parties","Left","Avg purchase rate","Stock value","Sales amount"]);
+  add(T, "Stock", ["Item no","Item","Loom","Fabric","Other names","Rack","Min stock","Purchased","Samples received","Sold","Samples with parties","Defective out","Left","Avg purchase rate","Stock value","Sales amount"]);
+  add(DF, "Defective", ["Date","Item no","Item","Supplier","Reason","Note","Pieces","Waiting","Returned to supplier","Repaired","Sold as seconds","Thrown away","Cost per piece","Cost returned","Loss (thrown away)"]);
   const buf = XLSX.write(wb, {bookType:"xlsx", type:"array"});
   try { await dl.save({filename:"MF DHOTHIS " + label + " " + today() + ".xlsx", data: new Blob([buf])}); msg(box, "Excel saved.", true); return true; }
   catch(e) { msg(box, "Couldn't save: " + (e.message||e.code||e), false); return false; }
@@ -971,8 +1096,10 @@ $("#xlBtn").addEventListener("click", () => saveXl("stock", $("#xlMsg")));
 
 /* clear test entries: only ticked purchases / sales are deleted; items (names, QR numbers) are never deleted */
 const clrPick = new Set(); let clrBackedUp = "";
-const clrRows = () => [...buys.map(b => ({p:"buys/"+b.id, col:"buys", r:b, who:b.supplier, kind:isBSmp(b)?"Sample received":"Purchase"})), ...sales.map(s => ({p:"sales/"+s.id, col:"sales", r:s, who:s.customer, kind:KIND[kindOf(s)]}))]
+const clrRows = () => [...buys.map(b => ({p:"buys/"+b.id, col:"buys", r:b, who:b.supplier, kind:isBSmp(b)?"Sample received":"Purchase"})), ...sales.map(s => ({p:"sales/"+s.id, col:"sales", r:s, who:s.customer, kind:s.seconds?"Seconds sale":KIND[kindOf(s)]})), ...defects.map(d => ({p:"sales/"+d.id, col:"sales", r:{...d, qty:d.dq}, who:d.supplier, kind:"Defective"}))]
   .sort((a,b) => (b.r.date||"").localeCompare(a.r.date||"") || (b.r.ts||0)-(a.r.ts||0));
+/* a defective entry and its seconds sales are ticked and cleared together */
+const clrLinked = p => { const id = p.slice(6), s = p.startsWith("sales/") && sales.find(x => x.id===id), did = s ? s.defId : p.startsWith("sales/") ? id : ""; return did && defects.some(d => d.id===did) ? ["sales/"+did, ...sales.filter(x => x.defId===did).map(x => "sales/"+x.id)] : [p]; };
 const clrShown = () => clrRows().filter(x => (!$("#clrDate").value || x.r.date === $("#clrDate").value) && (!$("#clrKind").value || x.col === $("#clrKind").value));
 const clrKey = () => [...clrPick].sort().join("|") + ($("#clrLab").checked ? "|L" : "");
 const clrState = () => {
@@ -993,17 +1120,17 @@ const clrRender = () => {
 $("#clrOpen").addEventListener("click", () => { $("#clrBox").hidden = !$("#clrBox").hidden; $("#clrMsg").innerHTML = ""; clrRender(); });
 ["#clrDate","#clrKind"].forEach(s => $(s).addEventListener("change", clrRender));
 $("#clrLab").addEventListener("change", clrState); $("#clrWord").addEventListener("input", clrState);
-$("#clrList").addEventListener("change", e => { const p = e.target.dataset.clr; if (!p) return; e.target.checked ? clrPick.add(p) : clrPick.delete(p); clrState(); });
-$("#clrAll").addEventListener("click", () => { clrShown().forEach(x => clrPick.add(x.p)); clrRender(); });
+$("#clrList").addEventListener("change", e => { const p = e.target.dataset.clr; if (!p) return; const on = e.target.checked, g = clrLinked(p); g.forEach(x => on ? clrPick.add(x) : clrPick.delete(x)); g.length > 1 ? clrRender() : clrState(); });
+$("#clrAll").addEventListener("click", () => { clrShown().forEach(x => clrLinked(x.p).forEach(y => clrPick.add(y))); clrRender(); });
 $("#clrNone").addEventListener("click", () => { clrPick.clear(); clrRender(); });
 $("#clrBak").addEventListener("click", async () => { const k = clrKey(); if (await saveXl("backup before clearing", $("#clrMsg"))) clrBackedUp = k; clrState(); });
 $("#clrGo").addEventListener("click", async () => {
   clrRender(); if (!db || $("#clrGo").disabled) return;
   if (!navigator.onLine) return msg($("#clrMsg"), "No internet. Connect first, then clear.", false);
   /* don't leave an item below zero, e.g. its purchase cleared but its sale kept */
-  const B = buys, S = sales, before = new Map(items.map(i => [i.id, leftOf(i.id)])); let bad;
-  try { buys = B.filter(b => !clrPick.has("buys/"+b.id)); sales = S.filter(s => !clrPick.has("sales/"+s.id)); bad = items.filter(i => leftOf(i.id) < 0 && leftOf(i.id) < before.get(i.id)); }
-  finally { buys = B; sales = S; }
+  const B = buys, S = sales, F = defects, before = new Map(items.map(i => [i.id, leftOf(i.id)])); let bad;
+  try { buys = B.filter(b => !clrPick.has("buys/"+b.id)); sales = S.filter(s => !clrPick.has("sales/"+s.id)); defects = F.filter(d => !clrPick.has("sales/"+d.id)); bad = items.filter(i => leftOf(i.id) < 0 && leftOf(i.id) < before.get(i.id)); }
+  finally { buys = B; sales = S; defects = F; }
   if (bad.length) return msg($("#clrMsg"), "Not cleared. Stock would go below zero for " + bad.slice(0,5).map(i => i.name).join(", ") + (bad.length > 5 ? " and " + (bad.length-5) + " more" : "") + ". Tick their sales too, or keep their purchases.", false);
   const ops = [...clrPick].map(p => b => b.delete(db.doc(p))), n = clrPick.size;
   if ($("#clrLab").checked) {
@@ -1195,7 +1322,7 @@ if (!cfg || !cfg.apiKey || /PASTE/.test(cfg.apiKey)) {
     const done = () => { if (allReady()) { clearTimeout(timer); $("#status").textContent = num(items.length) + " items · " + num(buys.length) + " purchases · " + num(sales.length) + " sales saved"; } };
     const sub = (name, set) => unsubs.push(fs.collection(name).onSnapshot(s => { set(conv(s)); ready[name] = true; done(); renderAll(); },
       err => { $("#status").textContent = err && err.code === "permission-denied" ? "This account isn't allowed to see the stock. Ask the owner to add your email in the Firestore rules." : "Couldn't load " + name + " (" + ((err && err.code) || "error") + ")."; }));
-    sub("items", v => items = v); sub("buys", v => buys = v); sub("sales", v => sales = v);
+    sub("items", v => items = v); sub("buys", v => buys = v); sub("sales", v => { sales = v.filter(x => x.kind !== "defect"); defects = v.filter(x => x.kind === "defect"); });
     fromHash();
   });
 }
