@@ -674,11 +674,53 @@ const armDelete = async (b, path) => {
 
 const renderToday = () => {
   const t = today(), list = sales.filter(s => s.date===t).sort((a,b)=>(b.ts||0)-(a.ts||0));
-  $("#todaySales").innerHTML = list.length ? list.map(s => '<li><div><b>'+esc(s.item)+'</b>'+(s.soldAs?' <span class="meta">as '+esc(s.soldAs)+'</span>':'')+kindTag(s)+'<div class="meta">'+esc(s.customer)+(s.firm==="MANJU"?' · Manju Fabrics':'')+' · '+esc(num(Math.abs(s.qty)))+(isSmp(s)?' pcs':' × '+esc(money(s.rate)))+'</div></div><div class="num">'+(isSmp(s)?'<span class="meta">no amount</span>':esc(money(s.qty*s.rate)))+'<div><button class="ghost" data-del="sales/'+esc(s.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("")
+  $("#todaySales").innerHTML = list.length ? list.map(s => '<li><div><b>'+esc(s.item)+'</b>'+(s.soldAs?' <span class="meta">as '+esc(s.soldAs)+'</span>':'')+kindTag(s)+'<div class="meta">'+esc(s.customer)+(s.firm==="MANJU"?' · Manju Fabrics':'')+' · '+esc(num(Math.abs(s.qty)))+(isSmp(s)?' pcs':' × '+esc(money(s.rate)))+'</div></div><div class="num">'+(isSmp(s)?'<span class="meta">no amount</span>':esc(money(s.qty*s.rate)))+'<div><button class="ghost" data-edit="sales/'+esc(s.id)+'" '+smallBtn+'>Edit</button> <button class="ghost" data-del="sales/'+esc(s.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("")
     : '<li><span class="meta">Nothing yet today.</span></li>';
 };
 
 document.addEventListener("click", e => { const b = e.target.closest("[data-del]"); if (b) armDelete(b, b.dataset.del); });
+
+/* edit an entry in place: pieces, rate, party / supplier, date, bill, firm. The type (sale, sample, return, purchase) stays; to change it, delete and enter again. */
+const refreshAfterEdit = () => { renderToday(); if (detailId && !$("#itemDetail").hidden) openDetail(detailId, true); };
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-edit]"); if (!b) return;
+  const [col, id] = b.dataset.edit.split("/"), li = b.closest("li"), isSale = col === "sales";
+  const r = (isSale ? sales : buys).find(x => x.id === id); if (!r || !li) return;
+  const k = isSale ? kindOf(r) : (isBSmp(r) ? "smpIn" : "buy"), noR = k === "sample" || k === "sampleBack";
+  const kName = {sale:"Sale", sample:"Sample given", return:"Return", sampleBack:"Sample returned", buy:"Purchase", smpIn:"Sample received"}[k];
+  const f = x => 'e_' + x + '_' + id;
+  li.innerHTML = '<form class="grid" style="width:100%" data-editform>'
+    + '<div class="full"><b>Edit: '+esc(r.item)+'</b> <span class="tag">'+kName+'</span></div>'
+    + '<div><label for="'+f("q")+'">Pieces</label><input id="'+f("q")+'" type="number" min="1" step="1" inputmode="numeric" required value="'+Math.abs(Number(r.qty))+'"></div>'
+    + (noR ? '' : '<div><label for="'+f("r")+'">'+(k==="smpIn"?'Cost per piece (₹, 0 if free)':'Rate (₹)')+'</label><input id="'+f("r")+'" type="number" min="0" step="0.01" inputmode="decimal" '+(k==="smpIn"?'':'required ')+'value="'+esc(r.rate||0)+'"></div>')
+    + '<div><label for="'+f("p")+'">'+(isSale?'Party':'Supplier')+'</label><input id="'+f("p")+'" required autocomplete="off" value="'+esc(isSale?r.customer:r.supplier)+'"></div>'
+    + '<div><label for="'+f("d")+'">Date</label><input id="'+f("d")+'" type="date" required value="'+esc(r.date)+'"></div>'
+    + '<div><label for="'+f("b")+'">Bill no.</label><input id="'+f("b")+'" autocomplete="off" value="'+esc(r.bill||"")+'"></div>'
+    + (isSale ? '<div><label for="'+f("f")+'">Firm</label><select id="'+f("f")+'"><option value="MF"'+(r.firm!=="MANJU"?' selected':'')+'>MF Dhothis</option><option value="MANJU"'+(r.firm==="MANJU"?' selected':'')+'>Manju Fabrics</option></select></div>' : '')
+    + '<div class="full row"><button type="submit">Save changes</button><button type="button" class="ghost" data-edit-cancel>Cancel</button></div><div class="full" data-edit-msg></div></form>';
+  const fm = li.querySelector("form"), m = li.querySelector("[data-edit-msg]");
+  if (isSale) suggest($("#"+f("p")), () => uniqNames([...PARTIES, ...sales.map(s=>s.customer)]).map(c => ({label:c})));
+  li.querySelector("[data-edit-cancel]").addEventListener("click", refreshAfterEdit);
+  $("#"+f("q")).focus();
+  fm.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const q = parseInt($("#"+f("q")).value, 10), rate = noR ? 0 : Number($("#"+f("r")).value || 0), who = $("#"+f("p")).value.trim();
+    if (!(q > 0)) return msg(m, "Enter the number of pieces.", false);
+    if (!who) return msg(m, isSale ? "Enter the party." : "Enter the supplier.", false);
+    const left = leftOf(r.itemId), oldQ = Number(r.qty) || 0;
+    /* stock check: a sale or sample can use what's left plus its own old pieces; a purchase can't drop below what has already gone out */
+    if ((k === "sale" || k === "sample") && q > left + oldQ) return msg(m, "Only " + (left + oldQ) + " pieces available for " + r.item + ". Check the count.", false);
+    if (k === "buy" && q < oldQ - left) return msg(m, "Can't reduce below " + (oldQ - left) + " pieces: the rest are already sold or given out.", false);
+    const neg = k === "return" || k === "sampleBack";
+    const up = isSale
+      ? {qty: neg ? -q : q, rate, customer: who, date: $("#"+f("d")).value, bill: $("#"+f("b")).value.trim(), firm: $("#"+f("f")).value}
+      : {qty: q, rate, supplier: who, date: $("#"+f("d")).value, bill: $("#"+f("b")).value.trim()};
+    if (isSale) { const it = itemById(r.itemId), as = it ? soldAsFor(it, who) : null; up.soldAs = as ? as.name : ""; }
+    const btn = fm.querySelector("button[type=submit]"); btn.disabled = true;
+    try { await db.doc(col + "/" + id).update(up); refreshAfterEdit(); }
+    catch(err) { btn.disabled = false; msg(m, "Not saved. Check your connection and try again.", false); }
+  });
+});
 
 /* purchase */
 /* item names are saved in capitals, ending in DHOTHI if the name has no DHOTHI in it */
@@ -819,8 +861,8 @@ const openDetail = (itemId, quiet) => {
     + '<div class="row" style="margin-top:12px"><button id="dSell">Sell, sample or return this item</button>'+(bs.length||ss.length?'':'<button class="ghost" data-del="items/'+esc(it.id)+'">Delete item</button>')+'</div>'
     + '<div class="sum" style="margin-top:14px"><div><b>'+esc(num(boughtOf(it.id)))+'</b><span>bought</span></div><div><b>'+esc(num(soldOf(it.id)))+'</b><span>sold</span></div><div><b>'+esc(money(salesAmtOf(it.id)))+'</b><span>sales amount</span></div>'+(smpOutOf(it.id)?'<div><b>'+esc(num(smpOutOf(it.id)))+'</b><span>samples with parties</span></div>':'')+'</div>'
     + detailEdit(it)
-    + '<h3 style="font-size:18px;margin-top:18px">Purchases and samples received</h3><ul class="list">' + (bs.length ? bs.map(b=>'<li><div><b>'+esc(b.supplier)+'</b>'+(isBSmp(b)?'<span class="tag smp">Sample received</span>':'')+'<div class="meta">'+esc(b.date)+(b.bill?' · bill '+esc(b.bill):'')+'</div></div><div class="num">'+esc(num(b.qty))+(isBSmp(b)?' pcs'+(Number(b.rate)?' · cost '+esc(money(b.qty*b.rate)):''):' × '+esc(money(b.rate)))+'<div><button class="ghost" data-del="buys/'+esc(b.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("") : '<li><span class="meta">None.</span></li>') + '</ul>'
-    + '<h3 style="font-size:18px;margin-top:18px">Sales, samples and returns</h3><ul class="list">' + (ss.length ? ss.map(s=>'<li><div><b>'+esc(s.customer)+'</b>'+(s.soldAs?' <span class="meta">as '+esc(s.soldAs)+'</span>':'')+kindTag(s)+'<div class="meta">'+esc(s.date)+(s.bill?' · bill '+esc(s.bill):'')+'</div></div><div class="num">'+esc(num(s.qty))+(isSmp(s)?' pcs':' × '+esc(money(s.rate)))+'<div><button class="ghost" data-del="sales/'+esc(s.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("") : '<li><span class="meta">None yet.</span></li>') + '</ul>';
+    + '<h3 style="font-size:18px;margin-top:18px">Purchases and samples received</h3><ul class="list">' + (bs.length ? bs.map(b=>'<li><div><b>'+esc(b.supplier)+'</b>'+(isBSmp(b)?'<span class="tag smp">Sample received</span>':'')+'<div class="meta">'+esc(b.date)+(b.bill?' · bill '+esc(b.bill):'')+'</div></div><div class="num">'+esc(num(b.qty))+(isBSmp(b)?' pcs'+(Number(b.rate)?' · cost '+esc(money(b.qty*b.rate)):''):' × '+esc(money(b.rate)))+'<div><button class="ghost" data-edit="buys/'+esc(b.id)+'" '+smallBtn+'>Edit</button> <button class="ghost" data-del="buys/'+esc(b.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("") : '<li><span class="meta">None.</span></li>') + '</ul>'
+    + '<h3 style="font-size:18px;margin-top:18px">Sales, samples and returns</h3><ul class="list">' + (ss.length ? ss.map(s=>'<li><div><b>'+esc(s.customer)+'</b>'+(s.soldAs?' <span class="meta">as '+esc(s.soldAs)+'</span>':'')+kindTag(s)+'<div class="meta">'+esc(s.date)+(s.bill?' · bill '+esc(s.bill):'')+'</div></div><div class="num">'+esc(num(s.qty))+(isSmp(s)?' pcs':' × '+esc(money(s.rate)))+'<div><button class="ghost" data-edit="sales/'+esc(s.id)+'" '+smallBtn+'>Edit</button> <button class="ghost" data-del="sales/'+esc(s.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("") : '<li><span class="meta">None yet.</span></li>') + '</ul>';
   bindPdf(it, null); bindEdit(it);
   $("#dSell").addEventListener("click", () => openItem(it.id));
   if (!quiet) d.scrollIntoView({block:"start",behavior:"smooth"});
