@@ -288,7 +288,7 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 <div><label for="fLoom">Loom</label><select id="fLoom"><option value="">All</option><option value="HL">Handloom</option><option value="PL">Powerloom</option><option value="-">Not marked</option></select></div>
 <div><label for="fFab">Fabric</label><select id="fFab"></select></div>
 <div><label for="fRack">Rack</label><select id="fRack"></select></div>
-<div><label for="fShow">Show</label><select id="fShow"><option value="">All items</option><option value="low">Low stock only</option><option value="dead">Not sold in 90 days</option></select></div>
+<div><label for="fShow">Show</label><select id="fShow"><option value="">All items</option><option value="low">Low stock only</option><option value="dead">Not sold in 90 days</option><option value="def">With defective pieces</option></select></div>
 <div class="full"><label for="fSort">Sort by</label><select id="fSort"><option value="name">Name A–Z</option><option value="qtyD">Stock: most first</option><option value="qtyA">Stock: least first</option><option value="valD">Stock value: highest first</option><option value="fast">Fastest selling (last 90 days)</option><option value="slow">Slowest selling (last 90 days)</option></select></div>
 </div>
 <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:400;color:var(--ink)"><input type="checkbox" id="showEmpty" style="width:auto;min-height:0"> Show items with no stock</label>
@@ -928,7 +928,8 @@ $("#buyForm").addEventListener("submit", async e => {
 const renderStock = () => {
   const q = squash($("#q").value), all = $("#showEmpty").checked, fl = $("#fLoom").value, ff = $("#fFab").value, fr = $("#fRack").value, fsh = $("#fShow").value, so = $("#fSort").value;
   const d90 = daysAgo(90);
-  const base = items.map(i => { const left = leftOf(i.id); return {...i, left, low: lowLevel(i, left), dead: isDead(i.id, left), sp: soldSince(i.id, d90), val: left*avgOf(i.id)}; });
+  const base = items.map(i => { const left = leftOf(i.id); return {...i, left, low: lowLevel(i, left), dead: isDead(i.id, left), sp: soldSince(i.id, d90), val: left*avgOf(i.id), def: defects.filter(d => d.itemId===i.id).reduce((a,d)=>a+defWait(d),0)}; });
+  const defN = defects.reduce((a,d)=>a+defWait(d),0), defV = defects.reduce((a,d)=>a+defWait(d)*Number(d.buyRate||0),0);
   const live = base.filter(i => i.left > 0);
   const soldAll = billed().reduce((a,s)=>a+Number(s.qty||0),0), amtAll = billed().reduce((a,s)=>a+Number(s.qty||0)*Number(s.rate||0),0);
   const lowN = base.filter(i => i.low).length, deadL = base.filter(i => i.dead), hl = live.filter(i=>loomOf(i)==="HL").reduce((a,i)=>a+i.left,0), pl = live.filter(i=>loomOf(i)==="PL").reduce((a,i)=>a+i.left,0);
@@ -936,23 +937,24 @@ const renderStock = () => {
     + '<div><b>'+num(soldAll)+'</b><span>pieces sold</span></div><div><b>'+money(amtAll)+'</b><span>sales amount</span></div>'
     + '<div class="tap'+(lowN?' warn':'')+'" data-show="low" role="button" tabindex="0"><b>'+num(lowN)+'</b><span>low stock items'+(items.some(minOf)?'':' (set a minimum on an item)')+'</span></div>'
     + '<div><b style="font-size:20px">HL '+num(hl)+'<br>PL '+num(pl)+'</b><span>pieces by loom'+(live.length && hl+pl < live.reduce((a,i)=>a+i.left,0) ? ' · '+num(live.reduce((a,i)=>a+i.left,0)-hl-pl)+' not marked' : '')+'</span></div>'
-    + '<div class="tap'+(deadL.length?' warn':'')+'" data-show="dead" role="button" tabindex="0"><b>'+num(deadL.length)+'</b><span>items not sold in 90 days · '+money(deadL.reduce((a,i)=>a+i.val,0))+'</span></div>';
+    + '<div class="tap'+(deadL.length?' warn':'')+'" data-show="dead" role="button" tabindex="0"><b>'+num(deadL.length)+'</b><span>items not sold in 90 days · '+money(deadL.reduce((a,i)=>a+i.val,0))+'</span></div>'
+    + '<div class="tap'+(defN?' warn':'')+'" data-show="def" role="button" tabindex="0"><b>'+num(defN)+'</b><span>defective pieces · '+money(defV)+'</span></div>';
   /* loom x fabric summary (pieces in stock and value at cost) */
   const lf = new Map();
   for (const i of live) { const k = (LOOM[loomOf(i)]||"Loom not marked") + "|" + (fabricOf(i).v||"Fabric not set"); const g = lf.get(k) || {k, pcs:0, val:0, n:0}; g.pcs += i.left; g.val += i.val; g.n++; lf.set(k, g); }
   const lfl = [...lf.values()].sort((a,b)=>b.pcs-a.pcs);
   $("#lfTbl").innerHTML = '<thead><tr><th>Loom · fabric</th><th>Items</th><th>Pcs</th><th>Value at cost</th></tr></thead><tbody>' + (lfl.length ? lfl.map(g => { const [l,f] = g.k.split("|"); return '<tr><td>'+esc(l)+' · '+esc(f)+'</td><td>'+num(g.n)+'</td><td>'+num(g.pcs)+'</td><td>'+money(g.val)+'</td></tr>'; }).join("") : '<tr><td colspan="4" class="meta">No stock yet.</td></tr>') + '</tbody>'
     + '<tfoot><tr><td colspan="4" class="meta" style="font-weight:400">Fabric guessed from the name counts until you set it on the item.</td></tr></tfoot>';
-  const rows = base.filter(i => (all || i.left>0 || fsh==="low")
+  const rows = base.filter(i => (all || i.left>0 || fsh==="low" || fsh==="def")
       && (!q || squash(i.name+" "+(i.rack||"")+" "+no(i.id)+" "+aliasesOf(i).map(a=>a.name).join(" ")).includes(q))
       && (!fl || (fl==="-" ? !loomOf(i) : loomOf(i)===fl))
       && (!ff || (ff==="-" ? !i.fabric : fabricOf(i).v===ff))
       && (!fr || (fr==="-" ? !i.rack : String(i.rack||"").trim()===fr))
-      && (!fsh || (fsh==="low" ? !!i.low : i.dead)));
+      && (!fsh || (fsh==="low" ? !!i.low : fsh==="def" ? i.def > 0 : i.dead)));
   const cmp = {name:(a,b)=>String(a.name).localeCompare(String(b.name)), qtyD:(a,b)=>b.left-a.left, qtyA:(a,b)=>a.left-b.left, valD:(a,b)=>b.val-a.val, fast:(a,b)=>b.sp-a.sp||b.left-a.left, slow:(a,b)=>a.sp-b.sp||b.left-a.left}[so] || ((a,b)=>0);
   rows.sort((a,b)=>cmp(a,b) || String(a.name).localeCompare(String(b.name)));
   $("#stockCount").textContent = rows.length + " item" + (rows.length!==1?"s":"") + " · " + num(rows.reduce((a,i)=>a+Math.max(0,i.left),0)) + " pcs · " + money(rows.reduce((a,i)=>a+Math.max(0,i.val),0)) + " at cost";
-  $("#stockList").innerHTML = rows.length ? rows.map(i => '<li data-item="'+esc(i.id)+'" style="cursor:pointer"><div><b>'+esc(i.name)+'</b><span class="tag">No. '+esc(no(i.id))+'</span>'+tagsOf(i)+(i.low?'<span class="tag '+(i.low==="red"?"low":"amber")+'">'+(i.low==="red"?"Out of stock":"Low stock")+'</span>':'')+(i.dead?'<span class="tag amber">No sale 90 days</span>':'')
+  $("#stockList").innerHTML = rows.length ? rows.map(i => '<li data-item="'+esc(i.id)+'" style="cursor:pointer"><div><b>'+esc(i.name)+'</b><span class="tag">No. '+esc(no(i.id))+'</span>'+tagsOf(i)+(i.low?'<span class="tag '+(i.low==="red"?"low":"amber")+'">'+(i.low==="red"?"Out of stock":"Low stock")+'</span>':'')+(i.dead?'<span class="tag amber">No sale 90 days</span>':'')+(i.def?'<span class="tag low">'+num(i.def)+' defective</span>':'')
       +'<div class="meta">'+(i.rack?'Rack '+esc(i.rack)+' · ':'')+'avg cost '+esc(money(avgOf(i.id)))+(aliasesOf(i).length?' · also '+aliasesOf(i).map(a=>esc(a.name)).join(", "):'')+'</div><div class="meta">Sold <b>'+esc(num(soldOf(i.id)))+'</b> · sales <b>'+esc(money(salesAmtOf(i.id)))+'</b> · last 90 days <b>'+esc(num(i.sp))+'</b></div></div>'
       +'<div class="num'+({red:' lowc',amber:' ambc'}[i.low]||'')+'" style="font-size:22px;color:var(--teal)">'+esc(num(i.left))+'<div class="meta" style="font-weight:400">in stock'+(minOf(i)?'<br>min '+esc(num(minOf(i))):'')+'</div></div></li>').join("")
     : '<li><span class="meta">'+(items.length?"Nothing matches.":"No items yet. Add a purchase first.")+'</span></li>';
