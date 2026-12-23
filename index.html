@@ -309,9 +309,11 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 <div><label for="dfNote">Note (optional)</label><input id="dfNote" autocomplete="off"></div>
 <div class="full"><button type="submit" class="red" style="width:100%">Mark as defective</button></div>
 </form>
-<div id="dfMsg"></div>
+<div id="dfMsg" style="scroll-margin-top:125px"></div>
 <div class="sum" id="dfSum" style="margin-top:14px"></div>
 <div style="margin-top:10px"><label for="dfShow">Show</label><select id="dfShow"><option value="wait">Waiting for a decision</option><option value="">All defective entries</option></select></div>
+<button type="button" class="ghost" id="dfAll" style="width:100%;margin-top:10px">Print DEFECTIVE labels for all waiting pieces</button>
+<p class="meta" style="margin-top:6px">Stick it over the old QR label. Scanning it opens the defective entry, not the sale screen. It uses the label size chosen in Stock.</p>
 <ul class="list" id="dfList"></ul>
 <h3 style="font-size:20px;margin-top:20px">By supplier or weaver</h3>
 <div class="scroll"><table class="rt" id="dfSupT"></table></div>
@@ -520,6 +522,9 @@ const renderAll = () => {
 };
 
 /* QR */
+/* defective / seconds stickers carry #def-<entry id> or #sec-<entry id>, so a scan opens that entry and never the sale screen */
+const DEF_CODE = /(?:^|#)(def|sec)-(d[0-9a-z]{6,})$/i;
+const isOurCode = t => /item-\d+/i.test(t) || DEF_CODE.test(String(t).trim());
 const qrFor = id => { const q = qrcode(0,"M"); q.addData(APP_URL + "#" + id); q.make(); return q; };
 const qrSvg = id => {
   const q = qrFor(id), n = q.getModuleCount(); let p = "";
@@ -572,23 +577,54 @@ const drawLabel = (doc, it, q, x, y, w, h) => {
   }
 };
 
-const labelsPdf = async (it, copies, f) => {
-  const { jsPDF } = window.jspdf, q = qrFor(it.id);
+/* defective / seconds sticker: black band with the word on top, so it can't be mistaken for a sale label */
+const drawDefLabel = (doc, d, word, q, x, y, w, h) => {
+  const n = q.getModuleCount(), pad = Math.max(2, Math.min(w,h)*0.06), band = h*0.24, bh = h - band - pad*2, size = Math.min(bh, w*0.5), cell = size/n, k = Math.min(1.25, h/25);
+  doc.setFillColor(0,0,0); doc.rect(x+pad*0.6, y+pad*0.6, w-pad*1.2, band, "F");
+  doc.setFont("helvetica","bold"); let bs = band/0.3528*0.95; doc.setFontSize(bs);
+  while (doc.getTextWidth(word) > w - pad*3 && bs > 5) { bs -= 0.5; doc.setFontSize(bs); }
+  doc.setTextColor(255,255,255); doc.text(word, x + w/2, y + pad*0.6 + band/2 + bs*0.3528*0.36, {align:"center"}); doc.setTextColor(0,0,0); doc.setFillColor(0,0,0);
+  const qy = y + pad*0.6 + band + (h - pad*0.6 - band - size)/2;
+  for (let r=0;r<n;r++) for (let c=0;c<n;c++) if (q.isDark(r,c)) doc.rect(x+pad+c*cell, qy+r*cell, cell+0.02, cell+0.02, "F");
+  const tx = x + pad*1.8 + size, tw = w - (tx - x) - pad*0.6;
+  let fs = 8*k, lines; doc.setFont("helvetica","bold");
+  for (;;) { doc.setFontSize(fs); lines = doc.splitTextToSize(String(d.item), tw); if (lines.length <= 2 || fs <= 5) break; fs -= 0.5; }
+  const lh = fs*0.3528*1.15; lines = lines.slice(0,2); doc.text(lines, tx, qy + lh*0.8);
+  const small = (t, ty) => { doc.setFont("helvetica","normal"); let z = 6.5*k; doc.setFontSize(z); while (doc.getTextWidth(t) > tw && z > 4) { z -= 0.25; doc.setFontSize(z); } doc.text(t, tx, ty); };
+  const b = qy + size - 0.3, st = 2.9*k;
+  small(String(d.reason||""), b - st*2); small("No. " + no(d.itemId), b - st); small(String(d.date||"").split("-").reverse().join("-"), b);
+};
+/* list = [{d, n}], word = DEFECTIVE or SECONDS */
+const defLabelsPdf = async (list, word) => {
+  const f = getFmt(), all = list.flatMap(({d, n}) => { const q = qrFor((word==="SECONDS" ? "sec-" : "def-") + d.id); return Array.from({length:n}, () => ({d, q})); });
+  const doc = labelPages(all.length, f, (dc, i, x, y, w, h) => drawDefLabel(dc, all[i].d, word, all[i].q, x, y, w, h));
+  await dl.save({filename: word + " labels " + (list.length===1 ? String(list[0].d.item).replace(/[^\w .-]/g,"") : today()) + ".pdf", data: doc.output("blob")});
+  const per = f.rows ? f.rows*2 : f.across || 1, blank = (per - all.length % per) % per;
+  return all.length + " " + word + (all.length===1 ? " label" : " labels") + " saved." + (f.id!=="a4" && blank ? " " + blank + (blank===1 ? " sticker" : " stickers") + " on the last page will come out blank." : "");
+};
+
+/* lay out n labels on the chosen paper; draw(doc, i, x, y, w, h) fills each one */
+const labelPages = (copies, f, draw) => {
+  const { jsPDF } = window.jspdf;
   let doc;
   if (f.id === "a4") {
     doc = new jsPDF({unit:"mm",format:"a4"});
-    for (let i=0;i<copies;i++) { const k = i % 24; if (i && k===0) doc.addPage(); drawLabel(doc, it, q, (k%3)*70, 1.5 + Math.floor(k/3)*37, 70, 37); }
+    for (let i=0;i<copies;i++) { const k = i % 24; if (i && k===0) doc.addPage(); draw(doc, i, (k%3)*70, 1.5 + Math.floor(k/3)*37, 70, 37); }
   } else if (f.across === 2) {
     const w = Number(f.w), hh = Number(f.h), g = Number(f.gap)||0, pw = w*2 + g;
     /* rows:3 makes the page taller than wide, so print dialogs don't auto-rotate it */
     const rows = f.rows||1, rg = Number(f.rowGap)||0, ph = rows*hh + (rows-1)*rg, per = rows*2, o = pw >= ph ? "landscape" : "portrait";
     doc = new jsPDF({unit:"mm", format:[pw, ph], orientation:o});
-    for (let i=0;i<copies;i++) { const k = i % per; if (i && k===0) doc.addPage([pw, ph], o); drawLabel(doc, it, q, (k%2)*(w+g), Math.floor(k/2)*(hh+rg), w, hh); }
+    for (let i=0;i<copies;i++) { const k = i % per; if (i && k===0) doc.addPage([pw, ph], o); draw(doc, i, (k%2)*(w+g), Math.floor(k/2)*(hh+rg), w, hh); }
   } else {
     const w = Number(f.w), hh = Number(f.h);
     doc = new jsPDF({unit:"mm", format:[w, hh], orientation: w >= hh ? "landscape" : "portrait"});
-    for (let i=0;i<copies;i++) { if (i) doc.addPage([w, hh], w >= hh ? "landscape" : "portrait"); drawLabel(doc, it, q, 0, 0, w, hh); }
+    for (let i=0;i<copies;i++) { if (i) doc.addPage([w, hh], w >= hh ? "landscape" : "portrait"); draw(doc, i, 0, 0, w, hh); }
   }
+  return doc;
+};
+const labelsPdf = async (it, copies, f) => {
+  const q = qrFor(it.id), doc = labelPages(copies, f, (dc, i, x, y, w, h) => drawLabel(dc, it, q, x, y, w, h));
   await dl.save({filename: "QR labels " + String(it.name).replace(/[^\w .-]/g,"") + " " + (f.id==="a4" ? "A4" : f.w + "x" + f.h + "mm" + (f.rows ? " tall" : f.across===2 ? " 2up" : "")) + ".pdf", data: doc.output("blob")});
 };
 
@@ -671,7 +707,8 @@ $("#sCust").addEventListener("input", () => { delete $("#sSave").dataset.ok; });
 
 const openFromCode = text => {
   if (!allReady()) { pending = text; return; }
-  const t = String(text).trim();
+  const t = String(text).trim(), dm = t.match(DEF_CODE);
+  if (dm) return openDefect(dm[2].toLowerCase(), dm[1].toLowerCase()==="sec");
   let m = t.match(/item-(\d+)/i) || t.match(/^(\d+)$/);
   if (m) return openItem("item-" + String(parseInt(m[1],10)).padStart(4,"0"));
   const it = itemByName(t) || itemByAlias(t);
@@ -700,7 +737,7 @@ $("#scanFile").addEventListener("change", async e => {
       if (code) break;
     }
     if (!code) { msg($("#scanMsg"), "Couldn't read a QR in that photo. Hold the phone closer, keep it steady, and try again.", false); return; }
-    if (!/item-\d+/i.test(code.data)) { msg($("#scanMsg"), "That QR isn't one of our item labels.", false); return; }
+    if (!isOurCode(code.data)) { msg($("#scanMsg"), "That QR isn't one of our item labels.", false); return; }
     openFromCode(code.data);
   } catch(err) { msg($("#scanMsg"), "Couldn't open that photo. Try again.", false); }
 });
@@ -1005,7 +1042,7 @@ $("#dfForm").addEventListener("submit", async e => {
   try {
     await db.doc("sales/"+id).set({id, kind:"defect", itemId: it.id, item: it.name, supplier: sup, reason: $("#dfWhy").value, note: $("#dfNote").value.trim(), dq: q, qty: q, rate: 0, buyRate: b ? Number(b.rate||0) : Math.round(avgOf(it.id)*100)/100, customer: "", parts: [], date: $("#dfDate").value, ts});
     ["#dfItem","#dfQty","#dfSup","#dfNote"].forEach(s => $(s).value = ""); delete $("#dfSup").dataset.typed; $("#dfHint").textContent = "";
-    msg($("#dfMsg"), q + " × " + it.name + " marked as defective and taken out of stock.", true);
+    msg($("#dfMsg"), q + " × " + it.name + " marked as defective and taken out of stock. Tap Print label below to make its sticker.", true);
   } catch(err) { msg($("#dfMsg"), "Not saved. Check your connection and try again.", false); }
   if (btn) btn.disabled = false;
 });
@@ -1032,6 +1069,7 @@ const renderDefects = force => {
       + (d.parts||[]).map(p => '<div class="meta" style="margin-top:4px">'+esc(OUT[p.t])+': <b>'+num(p.q)+'</b> · '+esc(p.date)+(p.note?' · '+esc(p.note):'')+' <button class="ghost" data-undo="'+esc(p.id)+'" '+smallBtn+'>Undo</button></div>').join("")
       + '</div><div class="num">'+num(d.dq)+' pcs<div class="meta">'+(wt ? num(wt)+' waiting' : 'All settled')+'</div>'
       + (wt ? '<div><button data-settle '+smallBtn+'>What happened?</button></div>' : '')
+      + '<div><button class="ghost" data-dlabel '+smallBtn+'>Print label</button></div>'
       + ((d.parts||[]).length ? '' : '<div><button class="ghost" data-del="sales/'+esc(d.id)+'" '+smallBtn+'>Delete</button></div>') + '</div></li>'; }).join("")
     : '<li><span class="meta">'+(defects.length ? "Nothing waiting. Choose All to see settled entries." : "No defective pieces noted.")+'</span></li>';
 };
@@ -1044,7 +1082,36 @@ $("#dfList").addEventListener("click", async e => {
     u.disabled = true; try { await undoPart(d.id, u.dataset.undo); renderDefects(true); msg($("#dfMsg"), "Undone. The pieces are waiting again.", true); } catch(err) { renderDefects(true); msg($("#dfMsg"), "Couldn't undo: " + (err.message||err.code||err) + ".", false); }
     return;
   }
-  if (!e.target.closest("[data-settle]")) return;
+  if (e.target.closest("[data-dlabel]")) return openDefLabel(d);
+  if (e.target.closest("[data-settle]")) openSettle(d);
+});
+$("#dfAll").addEventListener("click", async () => {
+  const list = defects.filter(d => defWait(d) > 0).sort((a,b)=>(b.ts||0)-(a.ts||0)).map(d => ({d, n: defWait(d)}));
+  if (!list.length) return msg($("#dfMsg"), "No defective pieces are waiting.", false);
+  try { msg($("#dfMsg"), await defLabelsPdf(list, "DEFECTIVE"), true); } catch(err) { msg($("#dfMsg"), "Couldn't save the labels: " + (err.message||err) + ".", false); }
+});
+/* a DEFECTIVE or SECONDS sticker was scanned */
+const openDefect = (id, sec) => {
+  show("defect"); const d = defects.find(x => x.id===id);
+  if (!d) { renderDefects(true); msg($("#dfMsg"), "This defective entry was deleted. Check the piece before selling it.", false); $("#dfMsg").scrollIntoView({block:"center"}); return; }
+  const wt = defWait(d); $("#dfShow").value = wt ? "wait" : "";
+  if (wt) openSettle(d, sec ? "seconds" : ""); else renderDefects(true);
+  const done = [...new Set((d.parts||[]).map(p => OUT[p.t].toLowerCase()))].join("; ");
+  msg($("#dfMsg"), (sec ? "SECONDS" : "DEFECTIVE") + " piece: " + d.item + " (" + d.reason + "). " + (wt ? "Don't sell it at the normal rate. " + num(wt) + " waiting for a decision below." : "All settled: " + done + "."), false);
+  $("#dfMsg").scrollIntoView({block:"start", behavior:"smooth"});
+};
+const openDefLabel = d => {
+  renderDefects(true); const box = $('#dfList [data-df="'+d.id+'"]');
+  box.innerHTML = '<form class="grid" style="grid-column:1/-1;width:100%" data-outform><div class="full"><b>'+esc(d.item)+'</b> <span class="meta">'+esc(d.reason)+'</span></div>'
+    + '<div><label for="lT">Label</label><select id="lT"><option>DEFECTIVE</option><option>SECONDS</option></select></div><div><label for="lQ">How many</label><input id="lQ" type="number" min="1" max="500" step="1" inputmode="numeric" required value="'+(defWait(d)||Number(d.dq)||1)+'"></div>'
+    + '<div class="full row"><button type="submit">Download label (PDF)</button><button type="button" class="ghost" id="lX">Cancel</button></div></form>';
+  $("#lX").addEventListener("click", () => renderDefects(true));
+  box.querySelector("form").addEventListener("submit", async ev => {
+    ev.preventDefault(); const n = parseInt($("#lQ").value,10), word = $("#lT").value; if (!(n > 0)) return;
+    try { const t = await defLabelsPdf([{d, n}], word); renderDefects(true); msg($("#dfMsg"), t, true); } catch(err) { msg($("#dfMsg"), "Couldn't save the labels: " + (err.message||err) + ".", false); }
+  });
+};
+const openSettle = (d, preset) => {
   renderDefects(true); const box = $('#dfList [data-df="'+d.id+'"]'), wt = defWait(d);
   box.innerHTML = '<form class="grid" style="grid-column:1/-1;width:100%" data-outform><div class="full"><b>'+esc(d.item)+'</b> <span class="meta">'+num(wt)+' waiting</span></div>'
     + '<div class="full"><label for="oT">What happened?</label><select id="oT">'+Object.entries(OUT).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join("")+'</select></div>'
@@ -1053,6 +1120,7 @@ $("#dfList").addEventListener("click", async e => {
     + '<div class="full"><label for="oN" id="oNL">Bill or note (optional)</label><input id="oN" autocomplete="off"></div><div class="full row"><button type="submit">Save</button><button type="button" class="ghost" id="oX">Cancel</button></div><div class="full" id="oMsg"></div></form>';
   suggest($("#oC"), () => uniqNames([...PARTIES, ...sales.map(s=>s.customer)]).map(c => ({label:c})));
   $("#oT").addEventListener("change", () => box.querySelectorAll(".oS").forEach(x => x.hidden = $("#oT").value!=="seconds"));
+  if (preset) { $("#oT").value = preset; $("#oT").dispatchEvent(new Event("change")); }
   $("#oX").addEventListener("click", () => renderDefects(true));
   box.querySelector("form").addEventListener("submit", async ev => {
     ev.preventDefault();
@@ -1065,10 +1133,10 @@ $("#dfList").addEventListener("click", async e => {
     if (t==="seconds") b.set(db.doc("sales/"+id), {id, kind:"sale", seconds:true, defId: cur.id, itemId: cur.itemId, item: cur.item, soldAs:"", buyRate: Number(cur.buyRate||0), qty: q, rate, ret:false, customer: who, date, bill: note, firm: $("#oF").value, ts});
     ev.submitter && (ev.submitter.disabled = true);
     try { await b.commit(); renderDefects(true);
-      msg($("#dfMsg"), {supplier: q + (q===1 ? " piece " : " pieces ") + "returned to " + cur.supplier + ". " + money(q*Number(cur.buyRate||0)) + " taken off the purchase amount.", repaired: q + (q===1 ? " piece " : " pieces ") + "repaired and back in stock.", seconds: q + (q===1 ? " piece " : " pieces ") + "sold as seconds to " + who + " (" + money(q*rate) + ").", thrown: q + (q===1 ? " piece " : " pieces ") + "thrown away. Loss " + money(q*Number(cur.buyRate||0)) + "."}[t], true);
+      msg($("#dfMsg"), {supplier: q + (q===1 ? " piece " : " pieces ") + "returned to " + cur.supplier + ". " + money(q*Number(cur.buyRate||0)) + " taken off the purchase amount.", repaired: q + (q===1 ? " piece " : " pieces ") + "repaired and back in stock. Take off the DEFECTIVE label and put a normal QR label.", seconds: q + (q===1 ? " piece " : " pieces ") + "sold as seconds to " + who + " (" + money(q*rate) + ").", thrown: q + (q===1 ? " piece " : " pieces ") + "thrown away. Loss " + money(q*Number(cur.buyRate||0)) + "."}[t], true);
     } catch(err) { ev.submitter && (ev.submitter.disabled = false); msg($("#oMsg"), "Not saved. Check your connection and try again.", false); }
   });
-});
+};
 
 /* excel */
 const renderXlSum = () => {
@@ -1241,7 +1309,7 @@ suggest($("#bSup"), () => uniqNames(["Opening stock", ...buys.map(b=>b.supplier)
 let stream = null, scanning = false;
 const stopCam = () => { scanning = false; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; $("#cam").hidden = true; };
 const gotCode = text => {
-  if (!/item-\d+/i.test(text)) { $("#camMsg").textContent = "That QR isn't one of our item labels. Try another."; return false; }
+  if (!isOurCode(text)) { $("#camMsg").textContent = "That QR isn't one of our item labels. Try another."; return false; }
   if (navigator.vibrate) navigator.vibrate(80);
   stopCam(); openFromCode(text); return true;
 };
@@ -1281,7 +1349,7 @@ showVisit(); window.addEventListener("hashchange", showVisit);
 $("#staffBtn").addEventListener("click", () => { document.body.classList.add("staff"); $("#login").scrollIntoView({block:"start", behavior:"smooth"}); setTimeout(() => $("#lEmail").focus(), 300); });
 
 /* hash: phone camera scan opens #item-0001 */
-const fromHash = () => { const h = location.hash.slice(1); if (/^item-\d+$/i.test(h)) openFromCode(h); };
+const fromHash = () => { const h = location.hash.slice(1); if (/^item-\d+$/i.test(h) || DEF_CODE.test(h)) openFromCode(h); };
 window.addEventListener("hashchange", fromHash);
 
 /* data: Firebase (sign-in + Firestore). Settings are in firebase-config.js */
