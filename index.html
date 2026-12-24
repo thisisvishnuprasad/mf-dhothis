@@ -309,6 +309,7 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 <div><label for="dfQty">Defective pieces</label><input id="dfQty" type="number" min="1" step="1" inputmode="numeric" required></div>
 <div data-lenbox="dfLen"></div>
 <div><label for="dfWhy">Reason</label><select id="dfWhy"><option>Stain</option><option>Tear or hole</option><option>Weaving fault</option><option>Wrong border or design</option><option>Wrong size</option><option>Other</option></select></div>
+<div class="full"><label for="dfAt">Where are the pieces now?</label><select id="dfAt"><option value="shop">Still in shop</option><option value="supplier">Returned to supplier or weaver</option></select></div>
 <div class="full"><label for="dfSup">Supplier or weaver</label><input id="dfSup" autocomplete="off" required></div>
 <div><label for="dfDate">Date</label><input id="dfDate" type="date" required></div>
 <div><label for="dfNote">Note (optional)</label><input id="dfNote" autocomplete="off"></div>
@@ -317,12 +318,12 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 <div id="dfMsg" style="scroll-margin-top:125px"></div>
 <div class="sum" id="dfSum" style="margin-top:14px"></div>
 <h3 style="font-size:20px;margin-top:20px">Defective history</h3>
-<div style="margin-top:10px"><label for="dfShow">Show</label><select id="dfShow"><option value="">All defective entries</option><option value="wait">Waiting for a decision</option></select></div>
+<div style="margin-top:10px"><label for="dfShow">Show</label><select id="dfShow"><option value="">All defective entries</option><option value="wait">Still in shop</option></select></div>
 <ul class="list" id="dfList"></ul>
-<button type="button" class="ghost" id="dfAll" style="width:100%;margin-top:10px">Print DEFECTIVE labels for all waiting pieces</button>
+<button type="button" class="ghost" id="dfAll" style="width:100%;margin-top:10px">Print DEFECTIVE labels for all pieces still in shop</button>
 <div class="card" style="margin-top:12px"><h3 style="font-size:18px;margin-bottom:10px">Print defective list (A4)</h3><div class="grid">
 <div><label for="dpSup">Supplier or weaver</label><select id="dpSup"></select></div>
-<div><label for="dpWhat">Which pieces</label><select id="dpWhat"><option value="wait">Waiting for a decision</option><option value="back">Returned to supplier</option></select></div>
+<div><label for="dpWhat">Which pieces</label><select id="dpWhat"><option value="wait">Still in shop</option><option value="back">Returned to supplier</option></select></div>
 <div class="full"><button type="button" id="dpGo" style="width:100%">Print defective list (A4)</button></div></div><div id="dpMsg"></div></div>
 <p class="meta" style="margin-top:6px">DEFECTIVE label: stick it over the old QR label. Scanning it opens the seconds sale, not the normal sale screen. It uses the label size chosen in Stock.</p>
 <h3 style="font-size:20px;margin-top:20px">By supplier or weaver</h3>
@@ -1065,7 +1066,7 @@ const openDetail = (itemId, quiet) => {
     + detailEdit(it)
     + '<h3 style="font-size:18px;margin-top:18px">Purchases and samples received</h3><ul class="list">' + (bs.length ? bs.map(b=>'<li><div><b>'+esc(b.supplier)+'</b>'+lenTag(b)+(isBSmp(b)?'<span class="tag smp">Sample received</span>':'')+'<div class="meta">'+esc(b.date)+(b.bill?' · bill '+esc(b.bill):'')+'</div></div><div class="num">'+esc(num(b.qty))+(isBSmp(b)?' pcs'+(Number(b.rate)?' · cost '+esc(money(b.qty*b.rate)):''):' × '+esc(money(b.rate)))+'<div><button class="ghost" data-edit="buys/'+esc(b.id)+'" '+smallBtn+'>Edit</button> <button class="ghost" data-del="buys/'+esc(b.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("") : '<li><span class="meta">None.</span></li>') + '</ul>'
     + '<h3 style="font-size:18px;margin-top:18px">Sales, samples and returns</h3><ul class="list">' + (ss.length ? ss.map(s=>'<li><div><b>'+esc(s.customer)+'</b>'+(s.soldAs?' <span class="meta">as '+esc(s.soldAs)+'</span>':'')+lenTag(s)+kindTag(s)+'<div class="meta">'+esc(s.date)+(s.bill?' · bill '+esc(s.bill):'')+'</div></div><div class="num">'+esc(num(s.qty))+(isSmp(s)?' pcs':' × '+esc(money(s.rate)))+'<div><button class="ghost" data-edit="sales/'+esc(s.id)+'" '+smallBtn+'>Edit</button> <button class="ghost" data-del="sales/'+esc(s.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("") : '<li><span class="meta">None yet.</span></li>') + '</ul>'
-    + '<h3 style="font-size:18px;margin-top:18px">Defective pieces</h3><ul class="list">' + (ds.length ? ds.map(x=>'<li><div><b>'+esc(x.supplier)+'</b>'+lenTag(x)+' <span class="tag low">'+esc(x.reason)+'</span><div class="meta">'+esc(x.date)+(x.note?' · '+esc(x.note):'')+'</div>'+(x.parts||[]).map(p=>'<div class="meta">'+esc(OUT[p.t])+': '+num(p.q)+' · '+esc(p.date)+'</div>').join("")+'</div><div class="num">'+num(x.dq)+' pcs<div class="meta">'+(defWait(x) ? num(defWait(x))+' waiting' : 'All settled')+'</div><div><button class="ghost" data-dgo="'+esc(x.id)+'" '+smallBtn+'>Edit</button></div></div></li>').join("") : '<li><span class="meta">None yet.</span></li>') + '</ul>';
+    + '<h3 style="font-size:18px;margin-top:18px">Defective pieces</h3><ul class="list">' + (ds.length ? ds.map(x=>'<li><div><b>'+esc(x.supplier)+'</b>'+lenTag(x)+' <span class="tag low">'+esc(x.reason)+'</span><div class="meta">'+esc(x.date)+(x.note?' · '+esc(x.note):'')+'</div>'+(x.parts||[]).map(p=>'<div class="meta">'+esc(OUT[p.t])+': '+num(p.q)+' · '+esc(p.date)+'</div>').join("")+'</div><div class="num">'+num(x.dq)+' pcs<div class="meta">'+(defWait(x) ? num(defWait(x))+' still in shop' : 'All settled')+'</div><div><button class="ghost" data-dgo="'+esc(x.id)+'" '+smallBtn+'>Edit</button></div></div></li>').join("") : '<li><span class="meta">None yet.</span></li>') + '</ul>';
   d.querySelectorAll("[data-dgo]").forEach(b => b.addEventListener("click", () => { const x = defects.find(y => y.id===b.dataset.dgo); if (!x) return; show("defect"); $("#dfShow").value = ""; openDefEdit(x); $('#dfList [data-df="'+x.id+'"]').scrollIntoView({block:"start"}); }));
   bindPdf(it, null); bindEdit(it);
   $("#dSell").addEventListener("click", () => openItem(it.id));
@@ -1102,10 +1103,11 @@ $("#dfForm").addEventListener("submit", async e => {
   const b = lastBuy(it.id, sup, len);
   const ts = Date.now(), id = "d" + ts + Math.random().toString(36).slice(2,6), btn = e.submitter; if (btn) btn.disabled = true;
   try {
-    const rec = {id, kind:"defect", itemId: it.id, item: it.name, supplier: sup, reason: $("#dfWhy").value, note: $("#dfNote").value.trim(), dq: q, qty: q, rate: 0, len, buyRate: b ? Number(b.rate||0) : Math.round(avgLen(it.id, len)*100)/100, customer: "", parts: [], date: $("#dfDate").value, ts};
+    const rec = {id, kind:"defect", itemId: it.id, item: it.name, supplier: sup, reason: $("#dfWhy").value, note: $("#dfNote").value.trim(), dq: q, qty: q, rate: 0, len, buyRate: b ? Number(b.rate||0) : Math.round(avgLen(it.id, len)*100)/100, customer: "", parts: $("#dfAt").value==="supplier" ? [{id: "p"+id, t:"supplier", q, date: $("#dfDate").value, note: $("#dfNote").value.trim()}] : [], date: $("#dfDate").value, ts};
     await db.doc("sales/"+id).set(rec);
     ["#dfItem","#dfQty","#dfSup","#dfNote"].forEach(s => $(s).value = ""); lenSet("dfLen", ""); delete $("#dfLen").dataset.typed; delete $("#dfSup").dataset.typed; $("#dfHint").textContent = "";
-    msg($("#dfMsg"), q + " × " + it.name + " " + len + " marked as defective and taken out of stock.", true);
+    msg($("#dfMsg"), q + " × " + it.name + " " + len + " marked as defective and taken out of stock. " + (rec.parts.length ? "Returned to " + sup + "." : "Still in shop."), true);
+    $("#dfAt").value = "shop"; if (rec.parts.length) { if (btn) btn.disabled = false; return; }
     const pb = document.createElement("button"); pb.type = "button"; pb.style.cssText = "width:100%;margin-top:8px"; pb.textContent = "Print " + q + " DEFECTIVE label" + (q===1 ? "" : "s"); $("#dfMsg").append(pb);
     pb.addEventListener("click", async () => { try { msg($("#dfMsg"), await defLabelsPdf([{d: rec, n: q}], "DEFECTIVE"), true); } catch(err) { msg($("#dfMsg"), "Couldn't save the labels: " + (err.message||err) + ".", false); } });
   } catch(err) { msg($("#dfMsg"), "Not saved. Check your connection and try again.", false); }
@@ -1123,10 +1125,10 @@ const undoPart = async (defId, partId) => {
 };
 const renderDefects = force => {
   const w = defects.reduce((a,d)=>a+defWait(d),0), val = (t) => defects.reduce((a,d)=>a+partSum(d,t)*Number(d.buyRate||0),0), pcs = t => defects.reduce((a,d)=>a+partSum(d,t),0);
-  $("#dfSum").innerHTML = '<div class="'+(w?'warn':'')+'"><b>'+num(w)+'</b><span>pieces waiting</span></div><div><b>'+num(pcs("supplier"))+'</b><span>returned to suppliers · '+money(val("supplier"))+'</span></div><div><b>'+num(pcs("thrown"))+'</b><span>thrown away · loss '+money(val("thrown"))+'</span></div><div><b>'+num(pcs("repaired"))+'</b><span>repaired</span></div><div><b>'+num(pcs("seconds"))+'</b><span>sold as seconds</span></div>';
+  $("#dfSum").innerHTML = '<div class="'+(w?'warn':'')+'"><b>'+num(w)+'</b><span>pieces still in shop</span></div><div><b>'+num(pcs("supplier"))+'</b><span>returned to suppliers · '+money(val("supplier"))+'</span></div><div><b>'+num(pcs("thrown"))+'</b><span>thrown away · loss '+money(val("thrown"))+'</span></div><div><b>'+num(pcs("repaired"))+'</b><span>repaired</span></div><div><b>'+num(pcs("seconds"))+'</b><span>sold as seconds</span></div>';
   const g = new Map(); defects.forEach(d => { const k = norm(d.supplier), x = g.get(k) || {n:d.supplier, q:0, w:0, b:0}; x.q += Number(d.dq||0); x.w += defWait(d); g.set(k, x); });
   g.forEach((x,k) => x.b = buys.filter(b => !isBSmp(b) && norm(b.supplier)===k).reduce((a,b)=>a+Number(b.qty||0),0));
-  $("#dfSupT").innerHTML = '<thead><tr><th>Supplier</th><th>Defective</th><th>Waiting</th><th>% of bought</th></tr></thead><tbody>' + (g.size ? [...g.values()].sort((a,b)=>b.q-a.q).map(x => '<tr><td>'+esc(x.n)+'</td><td>'+num(x.q)+'</td><td>'+num(x.w)+'</td><td>'+(x.b ? (x.q*100/x.b).toFixed(1)+'%' : '–')+'</td></tr>').join("") : '<tr><td colspan="4" class="meta">None yet.</td></tr>') + '</tbody>';
+  $("#dfSupT").innerHTML = '<thead><tr><th>Supplier</th><th>Defective</th><th>In shop</th><th>% of bought</th></tr></thead><tbody>' + (g.size ? [...g.values()].sort((a,b)=>b.q-a.q).map(x => '<tr><td>'+esc(x.n)+'</td><td>'+num(x.q)+'</td><td>'+num(x.w)+'</td><td>'+(x.b ? (x.q*100/x.b).toFixed(1)+'%' : '–')+'</td></tr>').join("") : '<tr><td colspan="4" class="meta">None yet.</td></tr>') + '</tbody>';
   const ps = $("#dpSup").value, sups = uniqNames([...g.values()].map(x => x.n)).sort((a,b)=>a.localeCompare(b));
   $("#dpSup").innerHTML = '<option value="">All (one sheet each)</option>' + sups.map(s => '<option'+(s===ps?' selected':'')+'>'+esc(s)+'</option>').join("");
   if (!force && $("#dfList [data-outform]")) return; /* don't wipe a form being filled */
@@ -1134,11 +1136,11 @@ const renderDefects = force => {
   $("#dfList").innerHTML = list.length ? list.map(d => { const wt = defWait(d);
     return '<li data-df="'+esc(d.id)+'"><div><b>'+esc(d.item)+'</b>'+lenTag(d)+' <span class="tag low">'+esc(d.reason)+'</span><div class="meta">'+esc(d.supplier)+' · '+esc(d.date)+(d.note?' · '+esc(d.note):'')+'</div>'
       + (d.parts||[]).map(p => '<div class="meta" style="margin-top:4px">'+esc(OUT[p.t])+': <b>'+num(p.q)+'</b> · '+esc(p.date)+(p.note?' · '+esc(p.note):'')+' '+(p.t==="seconds" ? "" : '<button class="ghost" data-pedit="'+esc(p.id)+'" '+smallBtn+'>Edit</button> ')+'<button class="ghost" data-undo="'+esc(p.id)+'" '+smallBtn+'>Undo</button></div>').join("")
-      + '</div><div class="num">'+num(d.dq)+' pcs<div class="meta">'+(wt ? num(wt)+' waiting' : 'All settled')+'</div>'
+      + '</div><div class="num">'+num(d.dq)+' pcs<div class="meta">'+(wt ? num(wt)+' still in shop' : 'All settled')+'</div>'
       + '</div><div class="dfact"><button data-dlabel>Print label</button>' + (wt ? '<button class="ghost" data-settle>What happened?</button>' : '')
       + '<button class="ghost" data-dedit>Edit</button>'
       + ((d.parts||[]).length ? '' : '<button class="ghost" data-del="sales/'+esc(d.id)+'">Delete</button>') + '</div></li>'; }).join("")
-    : '<li><span class="meta">'+(defects.length ? "Nothing waiting. Choose All to see settled entries." : "No defective pieces yet. Fill the form above and tap Mark as defective. Print label, Edit and Delete then show here.")+'</span></li>';
+    : '<li><span class="meta">'+(defects.length ? "None still in shop. Choose All to see settled entries." : "No defective pieces yet. Fill the form above and tap Mark as defective. Print label, Edit and Delete then show here.")+'</span></li>';
 };
 $("#dfShow").addEventListener("change", () => renderDefects(true));
 $("#dfList").addEventListener("click", async e => {
@@ -1146,7 +1148,7 @@ $("#dfList").addEventListener("click", async e => {
   const u = e.target.closest("[data-undo]");
   if (u) {
     if (!u.dataset.armed) { u.dataset.armed = "1"; u.textContent = "Tap again"; u.className = "red"; return; }
-    u.disabled = true; try { await undoPart(d.id, u.dataset.undo); renderDefects(true); msg($("#dfMsg"), "Undone. The pieces are waiting again.", true); } catch(err) { renderDefects(true); msg($("#dfMsg"), "Couldn't undo: " + (err.message||err.code||err) + ".", false); }
+    u.disabled = true; try { await undoPart(d.id, u.dataset.undo); renderDefects(true); msg($("#dfMsg"), "Undone. The pieces are still in shop again.", true); } catch(err) { renderDefects(true); msg($("#dfMsg"), "Couldn't undo: " + (err.message||err.code||err) + ".", false); }
     return;
   }
   const pe = e.target.closest("[data-pedit]"); if (pe) return openPartEdit(d, pe.dataset.pedit);
@@ -1156,7 +1158,7 @@ $("#dfList").addEventListener("click", async e => {
 });
 $("#dfAll").addEventListener("click", async () => {
   const list = defects.filter(d => defWait(d) > 0).sort((a,b)=>(b.ts||0)-(a.ts||0)).map(d => ({d, n: defWait(d)}));
-  if (!list.length) return msg($("#dfMsg"), "No defective pieces are waiting.", false);
+  if (!list.length) return msg($("#dfMsg"), "No defective pieces are still in the shop.", false);
   try { msg($("#dfMsg"), await defLabelsPdf(list, "DEFECTIVE"), true); } catch(err) { msg($("#dfMsg"), "Couldn't save the labels: " + (err.message||err) + ".", false); }
 });
 /* a DEFECTIVE or SECONDS sticker was scanned */
@@ -1228,7 +1230,7 @@ const openPartEdit = (d, pid) => {
   const p0 = (d.parts||[]).find(x => x.id===pid); if (!p0) return;
   renderDefects(true); const box = $('#dfList [data-df="'+d.id+'"]');
   box.innerHTML = '<form class="grid" style="grid-column:1/-1;width:100%" data-outform><div class="full"><b>'+esc(d.item)+'</b> <span class="meta">Edit what happened</span></div>'
-    + '<div class="full"><label for="pT">What happened?</label><select id="pT">'+Object.entries(OUT).filter(([k]) => k!=="seconds").map(([k,v])=>'<option value="'+k+'"'+(k===p0.t?' selected':'')+'>'+v+'</option>').join("")+'</select></div>'
+    + '<div class="full"><label for="pT">What happened?</label><select id="pT"><option value="shop">Still in shop</option>'+Object.entries(OUT).filter(([k]) => k!=="seconds").map(([k,v])=>'<option value="'+k+'"'+(k===p0.t?' selected':'')+'>'+v+'</option>').join("")+'</select></div>'
     + '<div><label for="pQ">Pieces</label><input id="pQ" type="number" min="1" step="1" inputmode="numeric" required value="'+esc(p0.q)+'"></div><div><label for="pD">Date</label><input id="pD" type="date" required value="'+esc(p0.date)+'"></div>'
     + '<div class="full"><label for="pN">Bill or note (optional)</label><input id="pN" autocomplete="off" value="'+esc(p0.note||"")+'"></div><div class="full row"><button type="submit">Save changes</button><button type="button" class="ghost" id="pX">Cancel</button></div><div class="full meta">Sold as seconds? Cancel, tap Undo, then choose What happened? again.</div><div class="full" id="pMsg"></div></form>';
   $("#pX").addEventListener("click", () => renderDefects(true));
@@ -1237,11 +1239,15 @@ const openPartEdit = (d, pid) => {
     const q = parseInt($("#pQ").value,10), max = defWait(cur) + Number(p.q);
     if (!(q > 0)) return msg($("#pMsg"), "Enter the number of pieces.", false);
     if (q > max) return msg($("#pMsg"), "Only " + max + " pieces can be entered here. To add more, use Edit on the whole entry first.", false);
-    const parts = cur.parts.map(x => x.id===pid ? {...x, t: $("#pT").value, q, date: $("#pD").value, note: $("#pN").value.trim()} : x), qty = defQty(cur.dq, parts);
+    const shop = $("#pT").value === "shop", keep = shop ? Number(p.q) - q : q;
+    if (keep < 0) return msg($("#pMsg"), "Only " + p.q + " pieces are in this entry.", false);
+    /* shop: q pieces go back to "still in shop", the rest stay as they were */
+    const parts = shop ? cur.parts.map(x => x.id===pid ? {...x, q: keep} : x).filter(x => Number(x.q) > 0) : cur.parts.map(x => x.id===pid ? {...x, t: $("#pT").value, q, date: $("#pD").value, note: $("#pN").value.trim()} : x), qty = defQty(cur.dq, parts);
     if (qty > Number(cur.qty) && qty > availOf(cur.itemId, lenOf(cur), cur.id)) return msg($("#pMsg"), "Can't save: the repaired pieces are already sold.", false);
     ev.submitter && (ev.submitter.disabled = true);
     try { await db.doc("sales/"+cur.id).update({parts, qty}); renderDefects(true); const w = max - q;
-      msg($("#dfMsg"), "Changed: " + q + " × " + cur.item + ", " + OUT[parts.find(x => x.id===pid).t].toLowerCase() + "." + (w ? " " + w + (w===1 ? " piece is" : " pieces are") + " waiting for a decision." : ""), true); $("#dfMsg").scrollIntoView({block:"start"});
+      if (shop) msg($("#dfMsg"), "Changed: " + q + " × " + cur.item + " still in shop." + (keep ? " " + keep + " stay as " + OUT[p.t].toLowerCase() + "." : ""), true);
+      else msg($("#dfMsg"), "Changed: " + q + " × " + cur.item + ", " + OUT[parts.find(x => x.id===pid).t].toLowerCase() + "." + (w ? " " + w + (w===1 ? " piece is" : " pieces are") + " still in shop." : ""), true); $("#dfMsg").scrollIntoView({block:"start"});
     } catch(err) { ev.submitter && (ev.submitter.disabled = false); msg($("#pMsg"), "Not saved. Check your connection and try again.", false); }
   });
 };
@@ -1288,21 +1294,27 @@ $("#dpGo").addEventListener("click", async () => {
 });
 const openSettle = (d, preset) => {
   renderDefects(true); const box = $('#dfList [data-df="'+d.id+'"]'), wt = defWait(d);
-  box.innerHTML = '<form class="grid" style="grid-column:1/-1;width:100%" data-outform><div class="full"><b>'+esc(d.item)+'</b> <span class="meta">'+num(wt)+' waiting</span></div>'
-    + '<div class="full"><label for="oT">What happened?</label><select id="oT">'+Object.entries(OUT).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join("")+'</select></div>'
+  box.innerHTML = '<form class="grid" style="grid-column:1/-1;width:100%" data-outform><div class="full"><b>'+esc(d.item)+'</b> <span class="meta">'+num(wt)+' still in shop</span></div>'
+    + '<div class="full"><label for="oT">What happened?</label><select id="oT"><option value="shop">Still in shop</option>'+Object.entries(OUT).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join("")+'</select></div>'
     + '<div><label for="oQ">Pieces</label><input id="oQ" type="number" min="1" max="'+wt+'" step="1" inputmode="numeric" required value="'+wt+'"></div><div><label for="oD">Date</label><input id="oD" type="date" required value="'+today()+'"></div>'
     + '<div class="oS" hidden><label for="oR">Seconds rate (₹ per piece)</label><input id="oR" type="number" min="0" step="0.01" inputmode="decimal"></div><div class="oS" hidden><label for="oF">Firm</label><select id="oF"><option value="MF">MF Dhothis</option><option value="MANJU">Manju Fabrics</option></select></div><div class="full oS" hidden><label for="oC">Sold to (customer)</label><input id="oC" autocomplete="off"></div>'
     + '<div class="full"><label for="oN" id="oNL">Bill or note (optional)</label><input id="oN" autocomplete="off"></div><div class="full row"><button type="submit">Save</button><button type="button" class="ghost" id="oX">Cancel</button></div><div class="full" id="oMsg"></div></form>';
   suggest($("#oC"), () => uniqNames([...PARTIES, ...sales.map(s=>s.customer)]).map(c => ({label:c})));
   $("#oT").addEventListener("change", () => box.querySelectorAll(".oS").forEach(x => x.hidden = $("#oT").value!=="seconds"));
-  if (preset) { $("#oT").value = preset; $("#oT").dispatchEvent(new Event("change")); }
+  $("#oT").value = preset || "supplier"; $("#oT").dispatchEvent(new Event("change"));
   $("#oX").addEventListener("click", () => renderDefects(true));
   box.querySelector("form").addEventListener("submit", async ev => {
     ev.preventDefault();
     const cur = defects.find(x => x.id===d.id); if (!cur) return renderDefects(true);
     const t = $("#oT").value, q = parseInt($("#oQ").value,10), rate = Number($("#oR").value), who = $("#oC").value.trim(), date = $("#oD").value, note = $("#oN").value.trim();
-    if (!(q > 0) || q > defWait(cur)) return msg($("#oMsg"), "Only " + defWait(cur) + " pieces are waiting.", false);
+    if (!(q > 0) || q > defWait(cur)) return msg($("#oMsg"), "Only " + defWait(cur) + " pieces are still in the shop.", false);
     if (t==="seconds" && (!(rate > 0) || !who)) return msg($("#oMsg"), "Enter the seconds rate and the customer.", false);
+    if (t==="shop") {
+      ev.submitter && (ev.submitter.disabled = true);
+      try { if (note) await db.doc("sales/"+cur.id).update({note}); renderDefects(true); msg($("#dfMsg"), cur.item + ": " + defWait(cur) + " still in shop, not in stock for sale.", true); }
+      catch(err) { ev.submitter && (ev.submitter.disabled = false); msg($("#oMsg"), "Not saved. Check your connection and try again.", false); }
+      return;
+    }
     const ts = Date.now(), id = "s" + ts + Math.random().toString(36).slice(2,6), parts = [...(cur.parts||[]), {id, t, q, date, note: t==="seconds" ? who + " at " + money(rate) + (note ? ", " + note : "") : note}], b = db.batch();
     b.update(db.doc("sales/"+cur.id), {parts, qty: defQty(cur.dq, parts)});
     if (t==="seconds") b.set(db.doc("sales/"+id), {id, kind:"sale", seconds:true, defId: cur.id, itemId: cur.itemId, item: cur.item, len: lenOf(cur), soldAs:"", buyRate: Number(cur.buyRate||0), qty: q, rate, ret:false, customer: who, date, bill: note, firm: $("#oF").value, ts});
@@ -1322,7 +1334,7 @@ const saveXl = async (label, box) => {
   /* pieces sent back to the supplier: minus rows, so the purchase amount comes down */
   defects.forEach(d => (d.parts||[]).filter(p => p.t==="supplier").forEach(p => P.push({"Date":p.date,"Type":"Defective returned","Item no":Number(no(d.itemId)),"Item":d.item,"Length":lenOf(d),"Supplier":d.supplier,"Bill no":p.note||"","Qty":-Number(p.q),"Purchase rate":Number(d.buyRate||0),"Amount":-Number(p.q)*Number(d.buyRate||0),"Sample cost":0})));
   P.sort((a,b)=>String(a.Date||"").localeCompare(String(b.Date||"")));
-  const DF = [...defects].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).map(d => ({"Date":d.date,"Item no":Number(no(d.itemId)),"Item":d.item,"Length":lenOf(d),"Supplier":d.supplier,"Reason":d.reason,"Note":d.note||"","Pieces":Number(d.dq),"Waiting":defWait(d),"Returned to supplier":partSum(d,"supplier"),"Repaired":partSum(d,"repaired"),"Sold as seconds":partSum(d,"seconds"),"Thrown away":partSum(d,"thrown"),"Cost per piece":Number(d.buyRate||0),"Cost returned":partSum(d,"supplier")*Number(d.buyRate||0),"Loss (thrown away)":partSum(d,"thrown")*Number(d.buyRate||0)}));
+  const DF = [...defects].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).map(d => ({"Date":d.date,"Item no":Number(no(d.itemId)),"Item":d.item,"Length":lenOf(d),"Supplier":d.supplier,"Reason":d.reason,"Note":d.note||"","Pieces":Number(d.dq),"Still in shop":defWait(d),"Returned to supplier":partSum(d,"supplier"),"Repaired":partSum(d,"repaired"),"Sold as seconds":partSum(d,"seconds"),"Thrown away":partSum(d,"thrown"),"Cost per piece":Number(d.buyRate||0),"Cost returned":partSum(d,"supplier")*Number(d.buyRate||0),"Loss (thrown away)":partSum(d,"thrown")*Number(d.buyRate||0)}));
   const S = [...sales].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).map(s => ({"Date":s.date,"Type":s.seconds?"Sale (seconds)":KIND[kindOf(s)],"Item no":Number(no(s.itemId)),"Item":s.item,"Length":lenOf(s),"Sold as":s.soldAs||"","Customer":s.customer,"Firm":s.firm==="MANJU"?"Manju Fabrics":"MF Dhothis","Bill no":s.bill||"","Qty":Number(s.qty),"Rate":Number(s.rate),"Amount":isSmp(s)?0:Number(s.qty)*Number(s.rate),"Cost value":Math.round(Number(s.qty)*Number(s.buyRate||0)*100)/100}));
   const T = [...items].sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(i => { const av = Math.round(avgOf(i.id)*100)/100, lf = leftOf(i.id); return {"Item no":Number(no(i.id)),"Item":i.name,"Loom":LOOM[loomOf(i)]||"","Fabric":i.fabric||"","Other names":aliasesOf(i).map(a=>a.name+(a.party?" ("+a.party+")":"")).join(", "),"Rack":i.rack||"","Min stock":minOf(i)||"","Purchased":boughtOf(i.id),"Samples received":smpInOf(i.id),"Sold":soldOf(i.id),"Samples with parties":smpOutOf(i.id),"Defective out":defOutOf(i.id),"Left":lf,"Left by length":lenLine(i.id).replace(/<\/?b>/g,"").replace(/ · /g,", "),"Avg purchase rate":av,"Stock value":Math.round(valOf(i.id)*100)/100,"Sales amount":Math.round(salesAmtOf(i.id)*100)/100}; });
   const wb = XLSX.utils.book_new();
@@ -1330,7 +1342,7 @@ const saveXl = async (label, box) => {
   add(P, "Purchases", ["Date","Type","Item no","Item","Length","Supplier","Bill no","Qty","Purchase rate","Amount","Sample cost"]);
   add(S, "Sales", ["Date","Type","Item no","Item","Length","Sold as","Customer","Firm","Bill no","Qty","Rate","Amount","Cost value"]);
   add(T, "Stock", ["Item no","Item","Loom","Fabric","Other names","Rack","Min stock","Purchased","Samples received","Sold","Samples with parties","Defective out","Left","Left by length","Avg purchase rate","Stock value","Sales amount"]);
-  add(DF, "Defective", ["Date","Item no","Item","Length","Supplier","Reason","Note","Pieces","Waiting","Returned to supplier","Repaired","Sold as seconds","Thrown away","Cost per piece","Cost returned","Loss (thrown away)"]);
+  add(DF, "Defective", ["Date","Item no","Item","Length","Supplier","Reason","Note","Pieces","Still in shop","Returned to supplier","Repaired","Sold as seconds","Thrown away","Cost per piece","Cost returned","Loss (thrown away)"]);
   const buf = XLSX.write(wb, {bookType:"xlsx", type:"array"});
   try { await dl.save({filename:"MF DHOTHIS " + label + " " + today() + ".xlsx", data: new Blob([buf])}); msg(box, "Excel saved.", true); return true; }
   catch(e) { msg(box, "Couldn't save: " + (e.message||e.code||e), false); return false; }
