@@ -259,7 +259,7 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 <section data-panel="buy" hidden>
 <h2 class="big" id="bHead">New purchase</h2>
 <div class="mode" style="grid-template-columns:1fr 1fr;margin-bottom:12px"><button type="button" id="bmBuy" aria-pressed="true">Purchase</button><button type="button" class="s" id="bmSmp" aria-pressed="false">Sample received</button></div>
-<p class="meta">Each item has one QR code that never changes. A new item gets its QR the first time you enter it. Buying an item again just adds to its stock under the same QR. The labels box copies the quantity and rounds it up to full pages of 6 for the shop roll, so 100 pieces gives 102 labels (2 spare). Stock still goes up by 100. All labels of an item carry the same QR, so when selling you scan one piece and type the count. For stock already in the shop, choose "Opening stock" as the supplier.</p>
+<p class="meta">Each item has one QR code that never changes. A new item gets its QR the first time you enter it. Buying an item again just adds to its stock under the same QR. The labels box copies the quantity, so 100 pieces gives exactly 100 labels. You can type a different count. All labels of an item carry the same QR, so when selling you scan one piece and type the count. For stock already in the shop, choose "Opening stock" as the supplier.</p>
 <form id="buyForm" class="grid card">
 <div class="full"><label for="bItem">Item (as in Tally)</label><input id="bItem" autocomplete="off" required><div class="meta" id="bHint" style="margin-top:4px"></div></div>
 <div class="full"><label for="bSup" id="bSupL">Purchased from (supplier)</label><input id="bSup" autocomplete="off" required></div>
@@ -267,7 +267,7 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 <div id="bRateW"><label for="bRate" id="bRateL">Purchase rate (₹)</label><input id="bRate" type="number" min="0" step="0.01" inputmode="decimal" required></div>
 <div><label for="bDate">Date</label><input id="bDate" type="date" required></div>
 <div><label for="bBill">Bill no. (optional)</label><input id="bBill" autocomplete="off"></div>
-<div><label for="bLabels">QR labels to print (quantity, rounded up to 6)</label><input id="bLabels" type="number" min="0" max="2004" step="1" value="" inputmode="numeric" required></div>
+<div><label for="bLabels">QR labels to print (same as quantity)</label><input id="bLabels" type="number" min="0" max="2004" step="1" value="" inputmode="numeric" required></div>
 <div><label for="bRack">Rack (optional)</label><input id="bRack" autocomplete="off"></div>
 <div><label for="bLoom">Loom</label><select id="bLoom"><option value="">From name (HL / PL)</option><option value="HL">Handloom</option><option value="PL">Powerloom</option></select></div>
 <div><label for="bFab">Fabric</label><select id="bFab"></select></div>
@@ -642,12 +642,12 @@ const readFmt = () => { const id = $("#fmt").value, o = FORMATS.find(x => x.id==
 
 const labelHtml = (it, copies) => '<div class="qrbox">'+qrSvg(it.id)+'<div><div class="code">No. '+esc(no(it.id))+(it.rack?' · Rack '+esc(it.rack):'')+'</div><h3 style="font-size:22px;font-weight:800">'+esc(it.name)+'</h3><p class="meta">'+esc(num(leftOf(it.id)))+' pcs in stock · '+esc(num(labelsOf(it.id)))+' labels printed so far</p></div></div>'
   + fmtHtml()
-  + '<div class="row" style="margin-top:12px"><div><label for="copies">Copies</label><input id="copies" type="number" min="1" max="2004" value="'+esc(roundUp(copies||1))+'" inputmode="numeric"></div><button id="pdfBtn">Download labels (PDF)</button></div><p class="meta" id="copiesNote" style="margin-top:6px"></p><div id="pdfMsg"></div>'
-  + '<p class="meta" style="margin-top:8px">For the shop roll, each PDF page is 3 rows of 2 labels: choose the 102 × 126 mm (4.02 × 4.96 in) paper, and copies are rounded up to the next 6 so no stickers are wasted. Print the PDF to the label printer at <b>100% / actual size</b> (not "fit to page"). The size you pick is remembered on this phone.</p>';
-/* shop roll: fill whole pages (6 labels) so no stickers are wasted */
-const roundUp = (v, f = getFmt()) => { const n = parseInt(v,10)||0, per = f.rows ? f.rows*2 : 1; return n > 0 ? Math.ceil(n/per)*per : n; };
-const wantCopies = f => { const n = Math.max(1, Math.min(2004, parseInt($("#copies").value)||1)), per = f.rows ? f.rows*2 : 1; return {n, out: Math.ceil(n/per)*per, per}; };
-const copiesNote = f => { const c = wantCopies(f); $("#copiesNote").textContent = c.per > 1 ? (c.out > c.n ? c.n + " rounded up to " : "") + c.out + " labels = " + c.out/c.per + (c.out===c.per ? " page" : " pages") : ""; };
+  + '<div class="row" style="margin-top:12px"><div><label for="copies">Copies</label><input id="copies" type="number" min="1" max="2004" value="'+esc(labelCount(copies||1))+'" inputmode="numeric"></div><button id="pdfBtn">Download labels (PDF)</button></div><p class="meta" id="copiesNote" style="margin-top:6px"></p><div id="pdfMsg"></div>'
+  + '<p class="meta" style="margin-top:8px">For the shop roll, each PDF page is 3 rows of 2 labels: choose the 102 × 126 mm (4.02 × 4.96 in) paper, and exactly the count you type is printed. If it does not fill the last page, the leftover stickers there come out blank. Print the PDF to the label printer at <b>100% / actual size</b> (not "fit to page"). The size you pick is remembered on this phone.</p>';
+/* print exactly the count asked for (the owner wants labels = pieces); leftover stickers on the last page stay blank */
+const labelCount = v => parseInt(v,10)||0;
+const wantCopies = f => { const n = Math.max(1, Math.min(2004, parseInt($("#copies").value)||1)), per = f.rows ? f.rows*2 : 1; return {n, out: n, per}; };
+const copiesNote = f => { const c = wantCopies(f); $("#copiesNote").textContent = c.per > 1 ? c.out + (c.out===1 ? " label, " : " labels, ") + Math.ceil(c.out/c.per) + (c.out<=c.per ? " page" : " pages") + (c.out % c.per ? " (" + (c.per - c.out % c.per) + " blank on the last page)" : "") : ""; };
 const bindPdf = (it, buyId) => {
   copiesNote(getFmt()); $("#copies").addEventListener("input", () => copiesNote(getFmt()));
   $("#copies").addEventListener("change", () => { $("#copies").value = wantCopies(getFmt()).out; copiesNote(getFmt()); });
@@ -890,14 +890,14 @@ const setBMode = m => {
   $("#bSupL").textContent = sm ? "Sample from (supplier or weaver)" : "Purchased from (supplier)";
   $("#bRateL").textContent = sm ? "Cost paid (₹ per piece, leave empty if free)" : "Purchase rate (₹)"; $("#bRate").required = !sm; $("#bSmpNote").hidden = !sm;
   $("#bSave").textContent = sm ? "Save sample" : "Save purchase"; $("#bSave").style.background = sm ? "#9a6a12" : "";
-  if (!$("#bLabels").dataset.typed) $("#bLabels").value = sm ? 0 : ($("#bQty").value && roundUp($("#bQty").value));
+  if (!$("#bLabels").dataset.typed) $("#bLabels").value = sm ? 0 : ($("#bQty").value && labelCount($("#bQty").value));
   $("#buyMsg").innerHTML = "";
 };
 $("#bmBuy").addEventListener("click", () => setBMode("buy"));
 $("#bmSmp").addEventListener("click", () => setBMode("sample"));
 $("#bLabels").addEventListener("input", () => $("#bLabels").dataset.typed = "1");
-$("#bQty").addEventListener("input", () => { if (!$("#bLabels").dataset.typed) $("#bLabels").value = (typeof bMode !== "undefined" && bMode === "sample") ? 0 : ($("#bQty").value && roundUp($("#bQty").value)); });
-$("#bLabels").addEventListener("change", () => { if ($("#bLabels").value) $("#bLabels").value = roundUp($("#bLabels").value); });
+$("#bQty").addEventListener("input", () => { if (!$("#bLabels").dataset.typed) $("#bLabels").value = (typeof bMode !== "undefined" && bMode === "sample") ? 0 : ($("#bQty").value && labelCount($("#bQty").value)); });
+$("#bLabels").addEventListener("change", () => { if ($("#bLabels").value) $("#bLabels").value = labelCount($("#bLabels").value); });
 
 $("#buyForm").addEventListener("submit", async e => {
   e.preventDefault(); if (!db) return;
