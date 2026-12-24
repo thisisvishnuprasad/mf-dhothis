@@ -82,6 +82,7 @@ section[hidden]{display:none}
 .list{list-style:none;margin:0;padding:0}
 .list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:12px 0;border-bottom:1px solid var(--line)}
 .list li b{font-weight:600}
+.dfact{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.dfact button{min-height:42px;padding:6px 14px;font-size:15px}
 .num{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
 .tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:99px;background:var(--line);color:var(--ink);margin-left:6px}
 .qrbox{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
@@ -313,7 +314,11 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 <div class="sum" id="dfSum" style="margin-top:14px"></div>
 <div style="margin-top:10px"><label for="dfShow">Show</label><select id="dfShow"><option value="wait">Waiting for a decision</option><option value="">All defective entries</option></select></div>
 <button type="button" class="ghost" id="dfAll" style="width:100%;margin-top:10px">Print DEFECTIVE labels for all waiting pieces</button>
-<p class="meta" style="margin-top:6px">Stick it over the old QR label. Scanning it opens the defective entry, not the sale screen. It uses the label size chosen in Stock.</p>
+<div class="card" style="margin-top:12px"><h3 style="font-size:18px;margin-bottom:10px">Print defective list (A4)</h3><div class="grid">
+<div><label for="dpSup">Supplier or weaver</label><select id="dpSup"></select></div>
+<div><label for="dpWhat">Which pieces</label><select id="dpWhat"><option value="wait">Waiting for a decision</option><option value="back">Returned to supplier</option></select></div>
+<div class="full"><button type="button" id="dpGo" style="width:100%">Print defective list (A4)</button></div></div><div id="dpMsg"></div></div>
+<p class="meta" style="margin-top:6px">DEFECTIVE label: stick it over the old QR label. Scanning it opens the defective entry, not the sale screen. It uses the label size chosen in Stock.</p>
 <ul class="list" id="dfList"></ul>
 <h3 style="font-size:20px;margin-top:20px">By supplier or weaver</h3>
 <div class="scroll"><table class="rt" id="dfSupT"></table></div>
@@ -1042,9 +1047,12 @@ $("#dfForm").addEventListener("submit", async e => {
   const b = buys.filter(x => x.itemId===it.id && !isBSmp(x) && norm(x.supplier)===norm(sup)).sort((x,y)=>(y.ts||0)-(x.ts||0))[0];
   const ts = Date.now(), id = "d" + ts + Math.random().toString(36).slice(2,6), btn = e.submitter; if (btn) btn.disabled = true;
   try {
-    await db.doc("sales/"+id).set({id, kind:"defect", itemId: it.id, item: it.name, supplier: sup, reason: $("#dfWhy").value, note: $("#dfNote").value.trim(), dq: q, qty: q, rate: 0, buyRate: b ? Number(b.rate||0) : Math.round(avgOf(it.id)*100)/100, customer: "", parts: [], date: $("#dfDate").value, ts});
+    const rec = {id, kind:"defect", itemId: it.id, item: it.name, supplier: sup, reason: $("#dfWhy").value, note: $("#dfNote").value.trim(), dq: q, qty: q, rate: 0, buyRate: b ? Number(b.rate||0) : Math.round(avgOf(it.id)*100)/100, customer: "", parts: [], date: $("#dfDate").value, ts};
+    await db.doc("sales/"+id).set(rec);
     ["#dfItem","#dfQty","#dfSup","#dfNote"].forEach(s => $(s).value = ""); delete $("#dfSup").dataset.typed; $("#dfHint").textContent = "";
-    msg($("#dfMsg"), q + " × " + it.name + " marked as defective and taken out of stock. Tap Print label below to make its sticker.", true);
+    msg($("#dfMsg"), q + " × " + it.name + " marked as defective and taken out of stock.", true);
+    const pb = document.createElement("button"); pb.type = "button"; pb.style.cssText = "width:100%;margin-top:8px"; pb.textContent = "Print " + q + " DEFECTIVE label" + (q===1 ? "" : "s"); $("#dfMsg").append(pb);
+    pb.addEventListener("click", async () => { try { msg($("#dfMsg"), await defLabelsPdf([{d: rec, n: q}], "DEFECTIVE"), true); } catch(err) { msg($("#dfMsg"), "Couldn't save the labels: " + (err.message||err) + ".", false); } });
   } catch(err) { msg($("#dfMsg"), "Not saved. Check your connection and try again.", false); }
   if (btn) btn.disabled = false;
 });
@@ -1064,16 +1072,18 @@ const renderDefects = force => {
   const g = new Map(); defects.forEach(d => { const k = norm(d.supplier), x = g.get(k) || {n:d.supplier, q:0, w:0, b:0}; x.q += Number(d.dq||0); x.w += defWait(d); g.set(k, x); });
   g.forEach((x,k) => x.b = buys.filter(b => !isBSmp(b) && norm(b.supplier)===k).reduce((a,b)=>a+Number(b.qty||0),0));
   $("#dfSupT").innerHTML = '<thead><tr><th>Supplier</th><th>Defective</th><th>Waiting</th><th>% of bought</th></tr></thead><tbody>' + (g.size ? [...g.values()].sort((a,b)=>b.q-a.q).map(x => '<tr><td>'+esc(x.n)+'</td><td>'+num(x.q)+'</td><td>'+num(x.w)+'</td><td>'+(x.b ? (x.q*100/x.b).toFixed(1)+'%' : '–')+'</td></tr>').join("") : '<tr><td colspan="4" class="meta">None yet.</td></tr>') + '</tbody>';
+  const ps = $("#dpSup").value, sups = uniqNames([...g.values()].map(x => x.n)).sort((a,b)=>a.localeCompare(b));
+  $("#dpSup").innerHTML = '<option value="">All (one sheet each)</option>' + sups.map(s => '<option'+(s===ps?' selected':'')+'>'+esc(s)+'</option>').join("");
   if (!force && $("#dfList [data-outform]")) return; /* don't wipe a form being filled */
   const list = [...defects].filter(d => !$("#dfShow").value || defWait(d) > 0).sort((a,b)=>(b.ts||0)-(a.ts||0));
   $("#dfList").innerHTML = list.length ? list.map(d => { const wt = defWait(d);
     return '<li data-df="'+esc(d.id)+'"><div><b>'+esc(d.item)+'</b> <span class="tag low">'+esc(d.reason)+'</span><div class="meta">'+esc(d.supplier)+' · '+esc(d.date)+(d.note?' · '+esc(d.note):'')+'</div>'
       + (d.parts||[]).map(p => '<div class="meta" style="margin-top:4px">'+esc(OUT[p.t])+': <b>'+num(p.q)+'</b> · '+esc(p.date)+(p.note?' · '+esc(p.note):'')+' <button class="ghost" data-undo="'+esc(p.id)+'" '+smallBtn+'>Undo</button></div>').join("")
       + '</div><div class="num">'+num(d.dq)+' pcs<div class="meta">'+(wt ? num(wt)+' waiting' : 'All settled')+'</div>'
-      + (wt ? '<div><button data-settle '+smallBtn+'>What happened?</button></div>' : '')
-      + '<div><button class="ghost" data-dlabel '+smallBtn+'>Print label</button></div>'
-      + ((d.parts||[]).length ? '' : '<div><button class="ghost" data-del="sales/'+esc(d.id)+'" '+smallBtn+'>Delete</button></div>') + '</div></li>'; }).join("")
-    : '<li><span class="meta">'+(defects.length ? "Nothing waiting. Choose All to see settled entries." : "No defective pieces noted.")+'</span></li>';
+      + '</div><div class="dfact"><button data-dlabel>Print label</button>' + (wt ? '<button class="ghost" data-settle>What happened?</button>' : '')
+      + '<button class="ghost" data-dedit>Edit</button>'
+      + ((d.parts||[]).length ? '' : '<button class="ghost" data-del="sales/'+esc(d.id)+'">Delete</button>') + '</div></li>'; }).join("")
+    : '<li><span class="meta">'+(defects.length ? "Nothing waiting. Choose All to see settled entries." : "No defective pieces yet. Fill the form above and tap Mark as defective. Print label, Edit and Delete then show here.")+'</span></li>';
 };
 $("#dfShow").addEventListener("change", () => renderDefects(true));
 $("#dfList").addEventListener("click", async e => {
@@ -1085,6 +1095,7 @@ $("#dfList").addEventListener("click", async e => {
     return;
   }
   if (e.target.closest("[data-dlabel]")) return openDefLabel(d);
+  if (e.target.closest("[data-dedit]")) return openDefEdit(d);
   if (e.target.closest("[data-settle]")) openSettle(d);
 });
 $("#dfAll").addEventListener("click", async () => {
@@ -1113,6 +1124,75 @@ const openDefLabel = d => {
     try { const t = await defLabelsPdf([{d, n}], word); renderDefects(true); msg($("#dfMsg"), t, true); } catch(err) { msg($("#dfMsg"), "Couldn't save the labels: " + (err.message||err) + ".", false); }
   });
 };
+/* correct a defective entry; it keeps its id, so stickers already on the pieces still work */
+const openDefEdit = d => {
+  renderDefects(true); const box = $('#dfList [data-df="'+d.id+'"]'), back = partSum(d,"supplier") > 0, whys = [...$("#dfWhy").options].map(o => o.value);
+  if (d.reason && !whys.includes(d.reason)) whys.push(d.reason);
+  box.innerHTML = '<form class="grid" style="grid-column:1/-1;width:100%" data-outform><div class="full"><b>'+esc(d.item)+'</b> <span class="meta">Edit defective entry</span></div>'
+    + '<div><label for="xQ">Defective pieces</label><input id="xQ" type="number" min="1" step="1" inputmode="numeric" required value="'+esc(d.dq)+'"></div>'
+    + '<div><label for="xW">Reason</label><select id="xW">'+whys.map(w => '<option'+(w===d.reason?' selected':'')+'>'+esc(w)+'</option>').join("")+'</select></div>'
+    + '<div class="full"><label for="xS">Supplier or weaver</label><input id="xS" autocomplete="off" required value="'+esc(d.supplier)+'"'+(back?' disabled':'')+'>'+(back?'<div class="meta">Some pieces are already returned to this supplier. Undo that first to change the name.</div>':'')+'</div>'
+    + '<div><label for="xD">Date</label><input id="xD" type="date" required value="'+esc(d.date)+'"></div><div><label for="xN">Note (optional)</label><input id="xN" autocomplete="off" value="'+esc(d.note||"")+'"></div>'
+    + '<div class="full row"><button type="submit">Save changes</button><button type="button" class="ghost" id="xX">Cancel</button></div><div class="full meta">Wrong item? Delete this entry and add it again.</div><div class="full" id="xMsg"></div></form>';
+  if (!back) suggest($("#xS"), () => uniqNames(buys.map(b=>b.supplier)).map(c => ({label:c})));
+  $("#xX").addEventListener("click", () => renderDefects(true));
+  box.querySelector("form").addEventListener("submit", async ev => {
+    ev.preventDefault(); const cur = defects.find(x => x.id===d.id); if (!cur) return renderDefects(true);
+    const q = parseInt($("#xQ").value,10), done = Number(cur.dq) - defWait(cur), more = q - Number(cur.dq), sup = $("#xS").value.trim().replace(/\s+/g," ");
+    if (!(q > 0)) return msg($("#xMsg"), "Enter how many pieces are defective.", false);
+    if (!sup) return msg($("#xMsg"), "Enter the supplier or weaver.", false);
+    if (q < done) return msg($("#xMsg"), done + " pieces are already settled, so it can't be less than " + done + ". Undo those first.", false);
+    if (more > leftOf(cur.itemId)) return msg($("#xMsg"), "Only " + num(leftOf(cur.itemId)) + " more in stock for " + cur.item + ".", false);
+    const up = {dq: q, qty: defQty(q, cur.parts||[]), reason: $("#xW").value, date: $("#xD").value, note: $("#xN").value.trim()};
+    if (norm(sup) !== norm(cur.supplier)) { const b = buys.filter(x => x.itemId===cur.itemId && !isBSmp(x) && norm(x.supplier)===norm(sup)).sort((x,y)=>(y.ts||0)-(x.ts||0))[0]; up.buyRate = b ? Number(b.rate||0) : Math.round(avgOf(cur.itemId)*100)/100; }
+    if (sup !== cur.supplier) up.supplier = sup;
+    ev.submitter && (ev.submitter.disabled = true);
+    try { await db.doc("sales/"+cur.id).update(up); renderDefects(true);
+      msg($("#dfMsg"), "Changed: " + q + " × " + cur.item + ". Stock is corrected." + (more > 0 ? " Print " + more + " more label" + (more===1?"":"s") + "." : up.reason !== cur.reason || up.date !== cur.date ? " The old sticker still scans, but shows the old reason or date." : ""), true); $("#dfMsg").scrollIntoView({block:"start"});
+    } catch(err) { ev.submitter && (ev.submitter.disabled = false); msg($("#xMsg"), "Not saved. Check your connection and try again.", false); }
+  });
+};
+/* A4 list to send with returned goods: every supplier starts on a new sheet */
+const defListPdf = async (sup, what) => {
+  const back = what==="back", by = new Map();
+  [...defects].sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.ts||0)-(b.ts||0)).forEach(d => {
+    if (sup && norm(d.supplier)!==norm(sup)) return;
+    const lines = back ? (d.parts||[]).filter(p => p.t==="supplier").map(p => ({q:Number(p.q), date:p.date, note:p.note||d.note||""})) : defWait(d) > 0 ? [{q:defWait(d), date:d.date, note:d.note||""}] : [];
+    lines.forEach(l => { const k = norm(d.supplier); if (!by.has(k)) by.set(k, {n:d.supplier, rows:[]}); by.get(k).rows.push({...l, no:no(d.itemId), item:d.item, reason:d.reason||"", rate:Number(d.buyRate||0)}); });
+  });
+  if (!by.size) return "";
+  const { jsPDF } = window.jspdf, doc = new jsPDF({unit:"mm",format:"a4"}), dm = s => String(s||"").split("-").reverse().join("-"), rs = n => Number(n||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+  const X = [12,21,42,56,105,146,160,178,198]; /* column edges */
+  const cell = (t,i,y,right) => right ? doc.text(t, X[i+1]-1.5, y, {align:"right"}) : doc.text(t, X[i]+1.5, y);
+  const head = y => { doc.setFillColor(230,230,230); doc.rect(12,y,186,8,"FD"); doc.setFont("helvetica","bold"); doc.setFontSize(9.5); ["Sl.","Date","No.","Item","Reason / note","Pcs","Rate","Amount"].forEach((t,i)=>cell(t,i,y+5.5,i>4)); doc.setFont("helvetica","normal"); return y+8; };
+  let first = true, sheets = 0;
+  for (const s of [...by.values()].sort((a,b)=>a.n.localeCompare(b.n))) {
+    if (!first) doc.addPage(); first = false; sheets++;
+    doc.setDrawColor(90); doc.setLineWidth(0.2);
+    doc.setFont("helvetica","bold"); doc.setFontSize(17); doc.text("M.F. DHOTHIS", 12, 18);
+    doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.text(["21-D, Shanmugha Nagar, 4th Street, Near Gandhi Park, Coimbatore 641001","Phone 9447442213, 9047442143"], 12, 23.5);
+    doc.setFont("helvetica","bold"); doc.setFontSize(13); doc.text(back ? "DEFECTIVE PIECES RETURNED" : "DEFECTIVE PIECES", 12, 38);
+    doc.setFontSize(11); doc.text("Supplier / weaver: " + s.n, 12, 45); doc.setFont("helvetica","normal"); doc.text("Printed on " + dm(today()), 198, 45, {align:"right"});
+    let y = head(50), tq = 0, ta = 0;
+    s.rows.forEach((w,i) => {
+      doc.setFontSize(9.5); const a = doc.splitTextToSize(String(w.item), 46), b = doc.splitTextToSize(w.reason + (w.note ? " - " + w.note : ""), 38), hh = Math.max(a.length,b.length)*4.2 + 3.4;
+      if (y + hh > 280) { doc.addPage(); y = head(15); doc.setFontSize(9.5); }
+      doc.rect(12,y,186,hh); const t = y+5;
+      cell(String(i+1),0,t); cell(dm(w.date),1,t); cell(w.no,2,t); doc.text(a,X[3]+1.5,t); doc.text(b,X[4]+1.5,t); cell(num(w.q),5,t,true); cell(rs(w.rate),6,t,true); cell(rs(w.q*w.rate),7,t,true);
+      y += hh; tq += w.q; ta += w.q*w.rate;
+    });
+    if (y > 240) { doc.addPage(); y = 15; }
+    doc.setFont("helvetica","bold"); doc.setFontSize(10.5); doc.rect(12,y,186,9); doc.text("Total", X[3]+1.5, y+6); cell(num(tq),5,y+6,true); doc.text("Rs. " + rs(ta), 196.5, y+6, {align:"right"});
+    doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.text("Amount is at purchase rate.", 12, y+15);
+    doc.setFontSize(10); doc.line(12,y+36,75,y+36); doc.text("For M.F. Dhothis", 12, y+41); doc.line(135,y+36,198,y+36); doc.text("Received by (name, sign, date)", 135, y+41);
+  }
+  const pg = doc.getNumberOfPages(); for (let i=1;i<=pg;i++) { doc.setPage(i); doc.setFontSize(8); doc.text("Page " + i + " of " + pg, 198, 291, {align:"right"}); }
+  await dl.save({filename: "Defective list " + (sup ? sup.replace(/[^\w .-]/g,"") + " " : "") + today() + ".pdf", data: doc.output("blob")});
+  return "List saved for " + sheets + (sheets===1 ? " supplier" : " suppliers") + ". Open the PDF and print it on A4.";
+};
+$("#dpGo").addEventListener("click", async () => {
+  try { const t = await defListPdf($("#dpSup").value, $("#dpWhat").value); msg($("#dpMsg"), t || "No pieces to print for this choice.", !!t); } catch(err) { msg($("#dpMsg"), "Couldn't make the list: " + (err.message||err) + ".", false); }
+});
 const openSettle = (d, preset) => {
   renderDefects(true); const box = $('#dfList [data-df="'+d.id+'"]'), wt = defWait(d);
   box.innerHTML = '<form class="grid" style="grid-column:1/-1;width:100%" data-outform><div class="full"><b>'+esc(d.item)+'</b> <span class="meta">'+num(wt)+' waiting</span></div>'
