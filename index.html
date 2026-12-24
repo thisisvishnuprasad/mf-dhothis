@@ -500,16 +500,16 @@ const tagsOf = it => { const l = loomOf(it), f = fabricOf(it);
 /* low stock: each item can have a minimum; red = none left, amber = at or below the minimum */
 const minOf = it => Number((it && it.minStock) || 0);
 const lowLevel = (it, left) => { const m = minOf(it); if (!m) return ""; return left <= 0 ? "red" : left <= m ? "amber" : ""; };
-/* length: saved on every entry as len ("4 mtr"). Entries made before this box existed use the length set on the item, if any */
-const LENS = ["4 mtr","2 mtr"];
+/* length: saved on every entry as len ("4 mtr"). Entries made before this box existed use the length set on the item, else 4 mtr (owner, 24 Dec 2026) */
+const LENS = ["4 mtr","2 mtr"], LEN0 = "4 mtr";
 const fixLen = v => { const t = String(v||"").trim().replace(/\s+/g," ").toLowerCase(), m = t.match(/^(\d*\.?\d+) ?(m|mt|mts|mtr|mtrs|meter|meters|metre|metres)?\.?$/); return m ? (Number(m[1]) > 0 ? Number(m[1]) + " mtr" : "") : t; };
-const lenOf = x => (x && (x.len || (itemById(x.itemId)||{}).len)) || "";
+const lenOf = x => (x && (x.len || (itemById(x.itemId)||{}).len)) || LEN0;
 const lenTag = x => { const l = lenOf(x); return l ? '<span class="tag">'+esc(l)+'</span>' : ""; };
 const lenHtml = (id, v, req, none) => { const o = v && !LENS.includes(v); return '<label for="'+id+'">Length</label><select id="'+id+'" data-len'+(req?' required':'')+'><option value="">'+(none||"Choose length")+'</option>'+LENS.map(l=>'<option'+(l===v?' selected':'')+'>'+l+'</option>').join("")+'<option value="other"'+(o?' selected':'')+'>Other (type it)</option></select><input id="'+id+'O" autocomplete="off" inputmode="decimal" aria-label="Other length in metres" placeholder="Length in metres, e.g. 3.6" style="margin-top:6px" value="'+(o?esc(v):'')+'"'+(o?' required':' hidden')+'>'; };
 const lenGet = id => { const v = $("#"+id).value; return v === "other" ? fixLen($("#"+id+"O").value) : v; };
 const lenSync = id => { const o = $("#"+id).value === "other", i = $("#"+id+"O"); i.hidden = !o; i.required = o; };
 const lenSet = (id, v) => { const o = v && !LENS.includes(v); $("#"+id).value = o ? "other" : v || ""; $("#"+id+"O").value = o ? v : ""; lenSync(id); };
-document.querySelectorAll("[data-lenbox]").forEach(d => d.innerHTML = lenHtml(d.dataset.lenbox, "", true));
+document.querySelectorAll("[data-lenbox]").forEach(d => d.innerHTML = lenHtml(d.dataset.lenbox, d.dataset.lenbox==="bLen" ? LEN0 : "", true));
 document.addEventListener("change", e => { if (!e.target.matches("select[data-len]")) return; lenSync(e.target.id); if (e.target.value === "other") $("#"+e.target.id+"O").focus(); });
 /* pieces left of each length; "" = length not set. skip = leave out one entry (used while editing it) */
 const lensOf = (id, skip) => { const m = {}, add = (x, q) => { if (x.itemId !== id || x.id === skip) return; const l = lenOf(x); m[l] = (m[l]||0) + q; };
@@ -586,7 +586,7 @@ const getFmt = () => { let f = null; try { f = JSON.parse(localStorage.getItem("
 const setFmt = f => { try { localStorage.setItem("mfd-label", JSON.stringify(f)); } catch(e) {} };
 
 /* draw one label with its top-left corner at x,y (mm), size w x h */
-const drawLabel = (doc, it, q, x, y, w, h) => {
+const drawLabel = (doc, it, q, x, y, w, h, len) => {
   const n = q.getModuleCount(), pad = Math.max(2, Math.min(w,h)*0.07), size = Math.min(h - pad*2, w*0.5), cell = size/n;
   doc.setFillColor(0,0,0);
   for (let r=0;r<n;r++) for (let c=0;c<n;c++) if (q.isDark(r,c)) doc.rect(x+pad+c*cell, y+(h-size)/2+r*cell, cell+0.02, cell+0.02, "F");
@@ -601,12 +601,14 @@ const drawLabel = (doc, it, q, x, y, w, h) => {
   const l1 = "No. " + no(it.id) + (it.rack ? "  Rack " + it.rack : ""), z1 = fit(l1, 6.5*k, false);
   if (tw >= 18) { doc.text(l1, tx, y + h - pad - 3.2*k); fit("MF DHOTHIS", 5.8*k, false); doc.text("MF DHOTHIS", tx, y + h - pad); }
   else doc.text(l1, tx, y + h - pad);
-  /* HL / PL (handloom / powerloom) in bold, in the space between the name and the number */
-  const loom = loomOf(it);
-  if (loom) {
-    const top = y + pad + lh*lines.length + 1, bot = y + h - pad - (tw >= 18 ? 3.2*k : 0) - 3.2*k;
-    const ls = Math.max(7, Math.min(18, (bot - top)/0.26)), cap = ls*0.3528*0.72;
-    doc.setFont("helvetica","bold"); doc.setFontSize(ls); doc.text(loom, tx, (top + bot + cap)/2);
+  /* HL / PL (handloom / powerloom) and the length in bold, in the space between the name and the number: on one line or two, whichever prints bigger */
+  const big = [loomOf(it), String(len||"").toUpperCase()].filter(Boolean);
+  if (big.length) {
+    const top = y + pad + lh*lines.length + 1, bot = y + h - pad - (tw >= 18 ? 3.2*k : 0) - 3.2*k, gap = bot - top;
+    doc.setFont("helvetica","bold");
+    const size = a => { doc.setFontSize(10); return Math.min(18, gap/a.length/0.3, ...a.map(t => tw*10/doc.getTextWidth(t))); };
+    const one = [big.join("  ")], a = size(big) > size(one) ? big : one, ls = Math.max(5, size(a)), cap = ls*0.3528*0.72, step = cap*1.35;
+    doc.setFontSize(ls); a.forEach((t, n) => doc.text(t, tx, (top + bot + cap - step*(a.length-1))/2 + n*step));
   }
 };
 
@@ -625,7 +627,7 @@ const drawDefLabel = (doc, d, word, q, x, y, w, h) => {
   const lh = fs*0.3528*1.15; lines = lines.slice(0,2); doc.text(lines, tx, qy + lh*0.8);
   const small = (t, ty) => { doc.setFont("helvetica","normal"); let z = 6.5*k; doc.setFontSize(z); while (doc.getTextWidth(t) > tw && z > 4) { z -= 0.25; doc.setFontSize(z); } doc.text(t, tx, ty); };
   const b = qy + size - 0.3, st = 2.9*k;
-  small(String(d.reason||""), b - st*2); small("No. " + no(d.itemId), b - st); small(String(d.date||"").split("-").reverse().join("-"), b);
+  small(String(d.reason||""), b - st*2); small("No. " + no(d.itemId) + "  " + lenOf(d).toUpperCase(), b - st); small(String(d.date||"").split("-").reverse().join("-"), b);
 };
 /* list = [{d, n}], word = DEFECTIVE or SECONDS */
 const defLabelsPdf = async (list, word) => {
@@ -656,9 +658,9 @@ const labelPages = (copies, f, draw) => {
   }
   return doc;
 };
-const labelsPdf = async (it, copies, f) => {
-  const q = qrFor(it.id), doc = labelPages(copies, f, (dc, i, x, y, w, h) => drawLabel(dc, it, q, x, y, w, h));
-  await dl.save({filename: "QR labels " + String(it.name).replace(/[^\w .-]/g,"") + " " + (f.id==="a4" ? "A4" : f.w + "x" + f.h + "mm" + (f.rows ? " tall" : f.across===2 ? " 2up" : "")) + ".pdf", data: doc.output("blob")});
+const labelsPdf = async (it, copies, f, len) => {
+  const q = qrFor(it.id), doc = labelPages(copies, f, (dc, i, x, y, w, h) => drawLabel(dc, it, q, x, y, w, h, len));
+  await dl.save({filename: "QR labels " + String(it.name).replace(/[^\w .-]/g,"") + " " + String(len).replace(/[^\w .-]/g,"") + " " + (f.id==="a4" ? "A4" : f.w + "x" + f.h + "mm" + (f.rows ? " tall" : f.across===2 ? " 2up" : "")) + ".pdf", data: doc.output("blob")});
 };
 
 const fmtHtml = () => { const f = getFmt(); return '<div class="grid" style="margin-top:12px"><div class="full"><label for="fmt">Label size</label><select id="fmt">' + FORMATS.map(o => '<option value="'+o.id+'"'+(o.id===f.id?' selected':'')+'>'+esc(o.name)+'</option>').join("") + '</select></div>'
@@ -667,7 +669,8 @@ const fmtHtml = () => { const f = getFmt(); return '<div class="grid" style="mar
   + '<div class="cust"'+(f.id==="custom"?'':' hidden')+'><label for="fw">Width (mm)</label><input id="fw" type="number" min="15" max="120" step="1" value="'+esc(f.w)+'" inputmode="numeric"></div><div class="cust"'+(f.id==="custom"?'':' hidden')+'><label for="fh">Height (mm)</label><input id="fh" type="number" min="10" max="120" step="1" value="'+esc(f.h)+'" inputmode="numeric"></div></div>'; };
 const readFmt = () => { const id = $("#fmt").value, o = FORMATS.find(x => x.id===id); const f = id==="custom" ? {id, w: Math.max(15, Number($("#fw").value)||50), h: Math.max(10, Number($("#fh").value)||25)} : {id, w:o.w, h:o.h}; if (o && o.across) { f.across = o.across; const gv = parseFloat($("#fg").value); f.gap = isNaN(gv) ? o.gap : gv; } if (o && o.rows) { f.rows = o.rows; const rv = parseFloat($("#frg").value); f.rowGap = isNaN(rv) ? o.rowGap : rv; } f.v = 2; setFmt(f); return f; };
 
-const labelHtml = (it, copies) => '<div class="qrbox">'+qrSvg(it.id)+'<div><div class="code">No. '+esc(no(it.id))+(it.rack?' · Rack '+esc(it.rack):'')+'</div><h3 style="font-size:22px;font-weight:800">'+esc(it.name)+'</h3><p class="meta">'+esc(num(leftOf(it.id)))+' pcs in stock · '+esc(num(labelsOf(it.id)))+' labels printed so far</p></div></div>'
+const labelHtml = (it, copies, len) => '<div class="qrbox">'+qrSvg(it.id)+'<div><div class="code">No. '+esc(no(it.id))+(it.rack?' · Rack '+esc(it.rack):'')+'</div><h3 style="font-size:22px;font-weight:800">'+esc(it.name)+'</h3><p class="meta">'+esc(num(leftOf(it.id)))+' pcs in stock · '+esc(num(labelsOf(it.id)))+' labels printed so far</p></div></div>'
+  + '<div style="margin-top:12px">'+lenHtml("lbLen", len || onlyLen(it.id) || (Object.values(lensOf(it.id)).some(q => q > 0) ? "" : onlyLen(it.id, true) || LEN0), true).replace(">Length<", ">Length printed on the label<")+'</div>'
   + fmtHtml()
   + '<div class="row" style="margin-top:12px"><div><label for="copies">Copies</label><input id="copies" type="number" min="1" max="2004" value="'+esc(labelCount(copies||1))+'" inputmode="numeric"></div><button id="pdfBtn">Download labels (PDF)</button></div><p class="meta" id="copiesNote" style="margin-top:6px"></p><div id="pdfMsg"></div>'
   + '<p class="meta" style="margin-top:8px">For the shop roll, each PDF page is 3 rows of 2 labels: choose the 102 × 126 mm (4.02 × 4.96 in) paper, and exactly the count you type is printed. If it does not fill the last page, the leftover stickers there come out blank. Print the PDF to the label printer at <b>100% / actual size</b> (not "fit to page"). The size you pick is remembered on this phone.</p>';
@@ -681,8 +684,9 @@ const bindPdf = (it, buyId) => {
   $("#fmt").addEventListener("change", () => { document.querySelectorAll(".cust").forEach(el => el.hidden = $("#fmt").value!=="custom"); document.querySelectorAll(".gapf").forEach(el => el.hidden = !$("#fmt").value.startsWith("tsc")); document.querySelectorAll(".rowf").forEach(el => el.hidden = $("#fmt").value!=="tsc50x40x6"); copiesNote(readFmt()); });
   ["#fw","#fh","#fg","#frg"].forEach(s => $(s).addEventListener("change", readFmt));
   $("#pdfBtn").addEventListener("click", async () => {
-    const f = readFmt(), n = wantCopies(f).out;
-    try { await labelsPdf(it, n, f); msg($("#pdfMsg"), n + (n===1 ? " label saved." : " labels saved."), true);
+    const f = readFmt(), n = wantCopies(f).out, len = lenGet("lbLen");
+    if (!len) return msg($("#pdfMsg"), "Choose the length to print on the label.", false);
+    try { await labelsPdf(it, n, f, len); msg($("#pdfMsg"), n + (n===1 ? " label saved." : " labels saved."), true);
       if (buyId) await db.doc("buys/"+buyId).update({labels: n});
       else { const cur = itemById(it.id) || it; await db.doc("items/"+it.id).update({extraLabels: Number(cur.extraLabels||0) + n}); }
     } catch(e) { msg($("#pdfMsg"), "Couldn't save the labels: " + (e.message||e.code||e), false); }
@@ -849,7 +853,7 @@ document.addEventListener("click", e => {
     + '<div class="full"><b>Edit: '+esc(r.item)+'</b> <span class="tag">'+kName+'</span></div>'
     + (isSale ? '' : '<div class="full"><label for="'+f("i")+'">Item</label><input id="'+f("i")+'" required autocomplete="off" value="'+esc(r.item)+'"></div>')
     + '<div><label for="'+f("q")+'">Pieces</label><input id="'+f("q")+'" type="number" min="1" step="1" inputmode="numeric" required value="'+Math.abs(Number(r.qty))+'"></div>'
-    + '<div>'+lenHtml(f("l"), lenOf(r), false, "Not set")+'</div>'
+    + '<div>'+lenHtml(f("l"), lenOf(r), true)+'</div>'
     + (noR ? '' : '<div><label for="'+f("r")+'">'+(k==="smpIn"?'Cost per piece (₹, 0 if free)':'Rate (₹)')+'</label><input id="'+f("r")+'" type="number" min="0" step="0.01" inputmode="decimal" '+(k==="smpIn"?'':'required ')+'value="'+esc(r.rate||0)+'"></div>')
     + '<div><label for="'+f("p")+'">'+(isSale?'Party':'Supplier')+'</label><input id="'+f("p")+'" required autocomplete="off" value="'+esc(isSale?r.customer:r.supplier)+'"></div>'
     + '<div><label for="'+f("d")+'">Date</label><input id="'+f("d")+'" type="date" required value="'+esc(r.date)+'"></div>'
@@ -915,7 +919,7 @@ const buyHint = () => {
   if (it && it.rack && !$("#bRack").value) $("#bRack").placeholder = it.rack;
   if (it) { $("#bLoom").value = it.loom || ""; $("#bFab").value = it.fabric || ""; }
   else if ($("#bItem").value.trim() && !$("#bFab").dataset.typed) { $("#bFab").value = fabricGuess(fx); }
-  if (!$("#bLen").dataset.typed) lenSet("bLen", it ? onlyLen(it.id, true) || it.len || "" : "");
+  if (!$("#bLen").dataset.typed) lenSet("bLen", it && buys.some(b => b.itemId===it.id) ? onlyLen(it.id, true) : (it && it.len) || LEN0);
   const l = loomFromName(fx); $("#bLoom").options[0].textContent = l ? "From name: " + LOOM[l] : "From name (HL / PL)";
 };
 $("#bFab").addEventListener("change", () => $("#bFab").dataset.typed = "1");
@@ -963,9 +967,9 @@ $("#buyForm").addEventListener("submit", async e => {
     const sm = bMode === "sample", bq = parseInt($("#bQty").value,10);
     await db.doc("buys/"+bid).set({id: bid, kind: sm ? "sample" : "buy", itemId: it.id, item: it.name, len, supplier: $("#bSup").value.trim(), qty: bq, rate: sm ? (Number($("#bRate").value)||0) : Number($("#bRate").value), date: $("#bDate").value, bill: $("#bBill").value.trim(), labels, ts});
     msg($("#buyMsg"), (sm ? "Sample noted: " + bq + " × " + it.name + " " + len + " from " + $("#bSup").value.trim() + ". " : "") + (isNew ? "New item saved as No. " + no(it.id) + "." + (labels > 0 ? " Download its QR labels below." : "") : sm ? "Not added to stock or purchases." : "Added to " + it.name + " (" + len + "). Stock updated."), true);
-    if (labels > 0) { $("#labelCard").innerHTML = labelHtml(it, labels); $("#labelCard").hidden = false; bindPdf(it, bid); $("#labelCard").scrollIntoView({block:"start",behavior:"smooth"}); }
+    if (labels > 0) { $("#itemDetail").innerHTML = ""; $("#itemDetail").hidden = true; $("#labelCard").innerHTML = labelHtml(it, labels, len); $("#labelCard").hidden = false; bindPdf(it, bid); $("#labelCard").scrollIntoView({block:"start",behavior:"smooth"}); }
     else $("#labelCard").hidden = true;
-    ["#bItem","#bQty","#bRate","#bBill","#bRack","#bLoom","#bFab"].forEach(s=>$(s).value=""); lenSet("bLen", ""); delete $("#bLen").dataset.typed; delete $("#bFab").dataset.typed; delete $("#bLabels").dataset.typed; $("#bLabels").value = ""; $("#bHint").textContent = "";
+    ["#bItem","#bQty","#bRate","#bBill","#bRack","#bLoom","#bFab"].forEach(s=>$(s).value=""); lenSet("bLen", LEN0); delete $("#bLen").dataset.typed; delete $("#bFab").dataset.typed; delete $("#bLabels").dataset.typed; $("#bLabels").value = ""; $("#bHint").textContent = "";
   } catch(err) { msg($("#buyMsg"), "Not saved. Check your connection and try again.", false); }
   if (btn) btn.disabled = false;
 });
@@ -1018,7 +1022,7 @@ const detailEdit = it => { const ln = loomFromName(it.name), fg = fabricGuess(it
   + '<div><label for="eLoom">Loom</label><select id="eLoom"><option value="">'+(ln?'From name: '+LOOM[ln]:'Not marked')+'</option><option value="HL"'+(it.loom==="HL"?' selected':'')+'>Handloom</option><option value="PL"'+(it.loom==="PL"?' selected':'')+'>Powerloom</option></select></div>'
   + '<div><label for="eFab">Fabric'+(!it.fabric&&fg?' <span style="color:var(--claret)">(guessed, please check)</span>':'')+'</label><select id="eFab"><option value="">Not set'+(fg?' (looks like '+fg+')':'')+'</option>'+FABRICS.map(f=>'<option'+((it.fabric||fg)===f?' selected':'')+'>'+f+'</option>').join("")+'</select></div>'
   + '<div><label for="eMin">Low stock below (minimum)</label><input id="eMin" type="number" min="0" step="1" inputmode="numeric" value="'+esc(minOf(it)||"")+'" placeholder="No minimum"></div>'
-  + '<div>'+lenHtml("eLen", it.len||"", false, "Not set")+'<div class="meta">Used for old entries saved without a length.</div></div>'
+  + '<div>'+lenHtml("eLen", it.len||LEN0, true)+'<div class="meta">Used for old entries saved without a length (4 mtr unless you change it).</div></div>'
   + '<div style="align-self:end"><button type="button" id="eSave" style="width:100%">Save details</button></div></div><div id="eMsg"></div>'
   + '<h3 style="font-size:16px;margin-top:16px">Other names for this dhoti</h3><p class="meta">When a party\u2019s bill uses another name (e.g. CPCH for Pothys), add it here. Searching that name opens this item, and the sale screen shows the name to bill.</p>'
   + '<div id="eAl">' + (aliasesOf(it).length ? aliasesOf(it).map((a,k)=>'<div class="alias"><span><b>'+esc(a.name)+'</b>'+(a.party?' <span class="meta">for '+esc(a.party)+'</span>':' <span class="meta">any party</span>')+'</span><button type="button" class="ghost" data-alias-del="'+k+'" '+smallBtn+'>Remove</button></div>').join("") : '<p class="meta">None yet.</p>') + '</div>'
@@ -1032,7 +1036,7 @@ const bindEdit = it => {
     if (!nm) return msg($("#eMsg"), "Enter the item name.", false);
     const clash = ren && items.find(i => i.id !== it.id && (norm(i.name) === norm(nm) || aliasesOf(i).some(a => norm(a.name) === norm(nm))));
     if (clash) return msg($("#eMsg"), nm + " is already item No. " + no(clash.id) + ". Edit the purchase and change its item instead.", false);
-    const up = {rack: $("#eRack").value.trim(), loom: $("#eLoom").value, fabric: $("#eFab").value, len: lenGet("eLen"), minStock: Math.max(0, parseInt($("#eMin").value,10)||0)};
+    const up = {rack: $("#eRack").value.trim(), loom: $("#eLoom").value, fabric: $("#eFab").value, len: lenGet("eLen") || LEN0, minStock: Math.max(0, parseInt($("#eMin").value,10)||0)};
     try { await db.doc("items/"+it.id).update(up); if (ren) await renameItem(cur, nm); openDetail(it.id, true); msg($("#eMsg"), ren ? "Saved. New name: " + nm + ". Print new labels if the old name is on them." : "Saved.", true); } catch(e) { msg($("#eMsg"), "Not saved. Check your connection and try again.", false); }
   });
   $("#eAdd").addEventListener("click", async () => {
@@ -1053,7 +1057,7 @@ let detailId = null;
 const openDetail = (itemId, quiet) => {
   const it = itemById(itemId); if (!it) return;
   const bs = buys.filter(b=>b.itemId===it.id).sort((a,b)=>(b.ts||0)-(a.ts||0)), ss = sales.filter(s=>s.itemId===it.id).sort((a,b)=>(b.ts||0)-(a.ts||0)), ds = defects.filter(x=>x.itemId===it.id).sort((a,b)=>(b.ts||0)-(a.ts||0));
-  const d = $("#itemDetail"); d.hidden = false; detailId = it.id;
+  const d = $("#itemDetail"); d.hidden = false; detailId = it.id; $("#labelCard").innerHTML = ""; $("#labelCard").hidden = true;
   d.innerHTML = labelHtml(it, 1)
     + '<div class="row" style="margin-top:12px"><button id="dSell">Sell, sample or return this item</button>'+(bs.length||ss.length||defects.some(x=>x.itemId===it.id)?'':'<button class="ghost" data-del="items/'+esc(it.id)+'">Delete item</button>')+'</div>'
     + '<div class="sum" style="margin-top:14px"><div><b>'+esc(num(boughtOf(it.id)))+'</b><span>bought</span></div><div><b>'+esc(num(soldOf(it.id)))+'</b><span>sold</span></div><div><b>'+esc(money(salesAmtOf(it.id)))+'</b><span>sales amount</span></div>'+(smpOutOf(it.id)?'<div><b>'+esc(num(smpOutOf(it.id)))+'</b><span>samples with parties</span></div>':'')+(defOutOf(it.id)?'<div class="warn"><b>'+esc(num(defOutOf(it.id)))+'</b><span>defective, out of stock</span></div>':'')+'</div>'
@@ -1187,7 +1191,7 @@ const openDefEdit = d => {
   if (d.reason && !whys.includes(d.reason)) whys.push(d.reason);
   box.innerHTML = '<form class="grid" style="grid-column:1/-1;width:100%" data-outform><div class="full"><b>'+esc(d.item)+'</b> <span class="meta">Edit defective entry</span></div>'
     + '<div><label for="xQ">Defective pieces</label><input id="xQ" type="number" min="1" step="1" inputmode="numeric" required value="'+esc(d.dq)+'"></div>'
-    + '<div>'+lenHtml("xLen", lenOf(d), false, "Not set")+'</div>'
+    + '<div>'+lenHtml("xLen", lenOf(d), true)+'</div>'
     + '<div><label for="xW">Reason</label><select id="xW">'+whys.map(w => '<option'+(w===d.reason?' selected':'')+'>'+esc(w)+'</option>').join("")+'</select></div>'
     + '<div class="full"><label for="xS">Supplier or weaver</label><input id="xS" autocomplete="off" required value="'+esc(d.supplier)+'"'+(back?' disabled':'')+'>'+(back?'<div class="meta">Some pieces are already returned to this supplier. Undo that first to change the name.</div>':'')+'</div>'
     + '<div><label for="xD">Date</label><input id="xD" type="date" required value="'+esc(d.date)+'"></div><div><label for="xN">Note (optional)</label><input id="xN" autocomplete="off" value="'+esc(d.note||"")+'"></div>'
