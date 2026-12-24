@@ -1133,7 +1133,7 @@ const renderDefects = force => {
   const list = [...defects].filter(d => !$("#dfShow").value || defWait(d) > 0).sort((a,b)=>(b.ts||0)-(a.ts||0));
   $("#dfList").innerHTML = list.length ? list.map(d => { const wt = defWait(d);
     return '<li data-df="'+esc(d.id)+'"><div><b>'+esc(d.item)+'</b>'+lenTag(d)+' <span class="tag low">'+esc(d.reason)+'</span><div class="meta">'+esc(d.supplier)+' · '+esc(d.date)+(d.note?' · '+esc(d.note):'')+'</div>'
-      + (d.parts||[]).map(p => '<div class="meta" style="margin-top:4px">'+esc(OUT[p.t])+': <b>'+num(p.q)+'</b> · '+esc(p.date)+(p.note?' · '+esc(p.note):'')+' <button class="ghost" data-undo="'+esc(p.id)+'" '+smallBtn+'>Undo</button></div>').join("")
+      + (d.parts||[]).map(p => '<div class="meta" style="margin-top:4px">'+esc(OUT[p.t])+': <b>'+num(p.q)+'</b> · '+esc(p.date)+(p.note?' · '+esc(p.note):'')+' '+(p.t==="seconds" ? "" : '<button class="ghost" data-pedit="'+esc(p.id)+'" '+smallBtn+'>Edit</button> ')+'<button class="ghost" data-undo="'+esc(p.id)+'" '+smallBtn+'>Undo</button></div>').join("")
       + '</div><div class="num">'+num(d.dq)+' pcs<div class="meta">'+(wt ? num(wt)+' waiting' : 'All settled')+'</div>'
       + '</div><div class="dfact"><button data-dlabel>Print label</button>' + (wt ? '<button class="ghost" data-settle>What happened?</button>' : '')
       + '<button class="ghost" data-dedit>Edit</button>'
@@ -1149,6 +1149,7 @@ $("#dfList").addEventListener("click", async e => {
     u.disabled = true; try { await undoPart(d.id, u.dataset.undo); renderDefects(true); msg($("#dfMsg"), "Undone. The pieces are waiting again.", true); } catch(err) { renderDefects(true); msg($("#dfMsg"), "Couldn't undo: " + (err.message||err.code||err) + ".", false); }
     return;
   }
+  const pe = e.target.closest("[data-pedit]"); if (pe) return openPartEdit(d, pe.dataset.pedit);
   if (e.target.closest("[data-dlabel]")) return openDefLabel(d);
   if (e.target.closest("[data-dedit]")) return openDefEdit(d);
   if (e.target.closest("[data-settle]")) openSettle(d);
@@ -1193,28 +1194,55 @@ const openDefEdit = d => {
     + '<div><label for="xQ">Defective pieces</label><input id="xQ" type="number" min="1" step="1" inputmode="numeric" required value="'+esc(d.dq)+'"></div>'
     + '<div>'+lenHtml("xLen", lenOf(d), true)+'</div>'
     + '<div><label for="xW">Reason</label><select id="xW">'+whys.map(w => '<option'+(w===d.reason?' selected':'')+'>'+esc(w)+'</option>').join("")+'</select></div>'
-    + '<div class="full"><label for="xS">Supplier or weaver</label><input id="xS" autocomplete="off" required value="'+esc(d.supplier)+'"'+(back?' disabled':'')+'>'+(back?'<div class="meta">Some pieces are already returned to this supplier. Undo that first to change the name.</div>':'')+'</div>'
+    + '<div class="full"><label for="xS">Supplier or weaver</label><input id="xS" autocomplete="off" required value="'+esc(d.supplier)+'">'+(back?'<div class="meta">Changing the name also moves the returned pieces to that supplier.</div>':'')+'</div>'
     + '<div><label for="xD">Date</label><input id="xD" type="date" required value="'+esc(d.date)+'"></div><div><label for="xN">Note (optional)</label><input id="xN" autocomplete="off" value="'+esc(d.note||"")+'"></div>'
     + '<div class="full row"><button type="submit">Save changes</button><button type="button" class="ghost" id="xX">Cancel</button></div><div class="full meta">Wrong item? Delete this entry and add it again.</div><div class="full" id="xMsg"></div></form>';
-  if (!back) suggest($("#xS"), () => uniqNames(buys.map(b=>b.supplier)).map(c => ({label:c})));
+  suggest($("#xS"), () => uniqNames(buys.map(b=>b.supplier)).map(c => ({label:c})));
   $("#xX").addEventListener("click", () => renderDefects(true));
   box.querySelector("form").addEventListener("submit", async ev => {
     ev.preventDefault(); const cur = defects.find(x => x.id===d.id); if (!cur) return renderDefects(true);
     const q = parseInt($("#xQ").value,10), done = Number(cur.dq) - defWait(cur), more = q - Number(cur.dq), sup = $("#xS").value.trim().replace(/\s+/g," ");
     if (!(q > 0)) return msg($("#xMsg"), "Enter how many pieces are defective.", false);
     if (!sup) return msg($("#xMsg"), "Enter the supplier or weaver.", false);
-    if (q < done) return msg($("#xMsg"), done + " pieces are already settled, so it can't be less than " + done + ". Undo those first.", false);
+    /* fewer pieces than already settled: take the difference off the only outcome, if there is just one (not a seconds sale) */
+    let parts = cur.parts||[];
+    if (q < done) {
+      if (parts.length !== 1 || parts[0].t==="seconds") return msg($("#xMsg"), done + " pieces are already settled, so it can't be less than " + done + ". Edit or undo those first.", false);
+      parts = [{...parts[0], q}];
+    }
     if (more > leftOf(cur.itemId)) return msg($("#xMsg"), "Only " + num(leftOf(cur.itemId)) + " more in stock for " + cur.item + ".", false);
     const len = lenGet("xLen"), lenCh = len !== lenOf(cur);
     if (lenCh && partSum(cur,"seconds")) return msg($("#xMsg"), "Some pieces are already sold as seconds. Undo that first to change the length.", false);
-    if ((lenCh || more > 0) && defQty(q, cur.parts||[]) > availOf(cur.itemId, len, cur.id)) return msg($("#xMsg"), "Only " + availOf(cur.itemId, len, cur.id) + " of " + len + " in stock for " + cur.item + ".", false);
-    const up = {len, dq: q, qty: defQty(q, cur.parts||[]), reason: $("#xW").value, date: $("#xD").value, note: $("#xN").value.trim()};
+    if ((lenCh || more > 0) && defQty(q, parts) > availOf(cur.itemId, len, cur.id)) return msg($("#xMsg"), "Only " + availOf(cur.itemId, len, cur.id) + " of " + len + " in stock for " + cur.item + ".", false);
+    const up = {len, dq: q, parts, qty: defQty(q, parts), reason: $("#xW").value, date: $("#xD").value, note: $("#xN").value.trim()};
     if (lenCh || norm(sup) !== norm(cur.supplier)) { const b = lastBuy(cur.itemId, sup, len); up.buyRate = b ? Number(b.rate||0) : Math.round(avgLen(cur.itemId, len)*100)/100; }
     if (sup !== cur.supplier) up.supplier = sup;
     ev.submitter && (ev.submitter.disabled = true);
     try { await db.doc("sales/"+cur.id).update(up); renderDefects(true);
       msg($("#dfMsg"), "Changed: " + q + " × " + cur.item + ". Stock is corrected." + (more > 0 ? " Print " + more + " more label" + (more===1?"":"s") + "." : up.reason !== cur.reason || up.date !== cur.date ? " The old sticker still scans, but shows the old reason or date." : ""), true); $("#dfMsg").scrollIntoView({block:"start"});
     } catch(err) { ev.submitter && (ev.submitter.disabled = false); msg($("#xMsg"), "Not saved. Check your connection and try again.", false); }
+  });
+};
+/* correct what happened to the pieces (returned, repaired, thrown away). A seconds sale has its own bill, so that one is undone instead */
+const openPartEdit = (d, pid) => {
+  const p0 = (d.parts||[]).find(x => x.id===pid); if (!p0) return;
+  renderDefects(true); const box = $('#dfList [data-df="'+d.id+'"]');
+  box.innerHTML = '<form class="grid" style="grid-column:1/-1;width:100%" data-outform><div class="full"><b>'+esc(d.item)+'</b> <span class="meta">Edit what happened</span></div>'
+    + '<div class="full"><label for="pT">What happened?</label><select id="pT">'+Object.entries(OUT).filter(([k]) => k!=="seconds").map(([k,v])=>'<option value="'+k+'"'+(k===p0.t?' selected':'')+'>'+v+'</option>').join("")+'</select></div>'
+    + '<div><label for="pQ">Pieces</label><input id="pQ" type="number" min="1" step="1" inputmode="numeric" required value="'+esc(p0.q)+'"></div><div><label for="pD">Date</label><input id="pD" type="date" required value="'+esc(p0.date)+'"></div>'
+    + '<div class="full"><label for="pN">Bill or note (optional)</label><input id="pN" autocomplete="off" value="'+esc(p0.note||"")+'"></div><div class="full row"><button type="submit">Save changes</button><button type="button" class="ghost" id="pX">Cancel</button></div><div class="full meta">Sold as seconds? Cancel, tap Undo, then choose What happened? again.</div><div class="full" id="pMsg"></div></form>';
+  $("#pX").addEventListener("click", () => renderDefects(true));
+  box.querySelector("form").addEventListener("submit", async ev => {
+    ev.preventDefault(); const cur = defects.find(x => x.id===d.id), p = cur && (cur.parts||[]).find(x => x.id===pid); if (!p) return renderDefects(true);
+    const q = parseInt($("#pQ").value,10), max = defWait(cur) + Number(p.q);
+    if (!(q > 0)) return msg($("#pMsg"), "Enter the number of pieces.", false);
+    if (q > max) return msg($("#pMsg"), "Only " + max + " pieces can be entered here. To add more, use Edit on the whole entry first.", false);
+    const parts = cur.parts.map(x => x.id===pid ? {...x, t: $("#pT").value, q, date: $("#pD").value, note: $("#pN").value.trim()} : x), qty = defQty(cur.dq, parts);
+    if (qty > Number(cur.qty) && qty > availOf(cur.itemId, lenOf(cur), cur.id)) return msg($("#pMsg"), "Can't save: the repaired pieces are already sold.", false);
+    ev.submitter && (ev.submitter.disabled = true);
+    try { await db.doc("sales/"+cur.id).update({parts, qty}); renderDefects(true); const w = max - q;
+      msg($("#dfMsg"), "Changed: " + q + " × " + cur.item + ", " + OUT[parts.find(x => x.id===pid).t].toLowerCase() + "." + (w ? " " + w + (w===1 ? " piece is" : " pieces are") + " waiting for a decision." : ""), true); $("#dfMsg").scrollIntoView({block:"start"});
+    } catch(err) { ev.submitter && (ev.submitter.disabled = false); msg($("#pMsg"), "Not saved. Check your connection and try again.", false); }
   });
 };
 /* A4 list to send with returned goods: every supplier starts on a new sheet */
