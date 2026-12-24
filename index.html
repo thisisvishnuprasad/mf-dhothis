@@ -82,7 +82,7 @@ section[hidden]{display:none}
 .list{list-style:none;margin:0;padding:0}
 .list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:12px 0;border-bottom:1px solid var(--line)}
 .list li b{font-weight:600}
-.dfact{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.dfact button{min-height:42px;padding:6px 14px;font-size:15px}
+#dfList li{scroll-margin-top:125px}.dfact{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.dfact button{min-height:42px;padding:6px 14px;font-size:15px}
 .num{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
 .tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:99px;background:var(--line);color:var(--ink);margin-left:6px}
 .qrbox{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
@@ -312,14 +312,15 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 </form>
 <div id="dfMsg" style="scroll-margin-top:125px"></div>
 <div class="sum" id="dfSum" style="margin-top:14px"></div>
-<div style="margin-top:10px"><label for="dfShow">Show</label><select id="dfShow"><option value="wait">Waiting for a decision</option><option value="">All defective entries</option></select></div>
+<h3 style="font-size:20px;margin-top:20px">Defective history</h3>
+<div style="margin-top:10px"><label for="dfShow">Show</label><select id="dfShow"><option value="">All defective entries</option><option value="wait">Waiting for a decision</option></select></div>
+<ul class="list" id="dfList"></ul>
 <button type="button" class="ghost" id="dfAll" style="width:100%;margin-top:10px">Print DEFECTIVE labels for all waiting pieces</button>
 <div class="card" style="margin-top:12px"><h3 style="font-size:18px;margin-bottom:10px">Print defective list (A4)</h3><div class="grid">
 <div><label for="dpSup">Supplier or weaver</label><select id="dpSup"></select></div>
 <div><label for="dpWhat">Which pieces</label><select id="dpWhat"><option value="wait">Waiting for a decision</option><option value="back">Returned to supplier</option></select></div>
 <div class="full"><button type="button" id="dpGo" style="width:100%">Print defective list (A4)</button></div></div><div id="dpMsg"></div></div>
 <p class="meta" style="margin-top:6px">DEFECTIVE label: stick it over the old QR label. Scanning it opens the defective entry, not the sale screen. It uses the label size chosen in Stock.</p>
-<ul class="list" id="dfList"></ul>
 <h3 style="font-size:20px;margin-top:20px">By supplier or weaver</h3>
 <div class="scroll"><table class="rt" id="dfSupT"></table></div>
 </section>
@@ -1010,14 +1011,16 @@ const bindEdit = it => {
 let detailId = null;
 const openDetail = (itemId, quiet) => {
   const it = itemById(itemId); if (!it) return;
-  const bs = buys.filter(b=>b.itemId===it.id).sort((a,b)=>(b.ts||0)-(a.ts||0)), ss = sales.filter(s=>s.itemId===it.id).sort((a,b)=>(b.ts||0)-(a.ts||0));
+  const bs = buys.filter(b=>b.itemId===it.id).sort((a,b)=>(b.ts||0)-(a.ts||0)), ss = sales.filter(s=>s.itemId===it.id).sort((a,b)=>(b.ts||0)-(a.ts||0)), ds = defects.filter(x=>x.itemId===it.id).sort((a,b)=>(b.ts||0)-(a.ts||0));
   const d = $("#itemDetail"); d.hidden = false; detailId = it.id;
   d.innerHTML = labelHtml(it, 1)
     + '<div class="row" style="margin-top:12px"><button id="dSell">Sell, sample or return this item</button>'+(bs.length||ss.length||defects.some(x=>x.itemId===it.id)?'':'<button class="ghost" data-del="items/'+esc(it.id)+'">Delete item</button>')+'</div>'
     + '<div class="sum" style="margin-top:14px"><div><b>'+esc(num(boughtOf(it.id)))+'</b><span>bought</span></div><div><b>'+esc(num(soldOf(it.id)))+'</b><span>sold</span></div><div><b>'+esc(money(salesAmtOf(it.id)))+'</b><span>sales amount</span></div>'+(smpOutOf(it.id)?'<div><b>'+esc(num(smpOutOf(it.id)))+'</b><span>samples with parties</span></div>':'')+(defOutOf(it.id)?'<div class="warn"><b>'+esc(num(defOutOf(it.id)))+'</b><span>defective, out of stock</span></div>':'')+'</div>'
     + detailEdit(it)
     + '<h3 style="font-size:18px;margin-top:18px">Purchases and samples received</h3><ul class="list">' + (bs.length ? bs.map(b=>'<li><div><b>'+esc(b.supplier)+'</b>'+(isBSmp(b)?'<span class="tag smp">Sample received</span>':'')+'<div class="meta">'+esc(b.date)+(b.bill?' · bill '+esc(b.bill):'')+'</div></div><div class="num">'+esc(num(b.qty))+(isBSmp(b)?' pcs'+(Number(b.rate)?' · cost '+esc(money(b.qty*b.rate)):''):' × '+esc(money(b.rate)))+'<div><button class="ghost" data-edit="buys/'+esc(b.id)+'" '+smallBtn+'>Edit</button> <button class="ghost" data-del="buys/'+esc(b.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("") : '<li><span class="meta">None.</span></li>') + '</ul>'
-    + '<h3 style="font-size:18px;margin-top:18px">Sales, samples and returns</h3><ul class="list">' + (ss.length ? ss.map(s=>'<li><div><b>'+esc(s.customer)+'</b>'+(s.soldAs?' <span class="meta">as '+esc(s.soldAs)+'</span>':'')+kindTag(s)+'<div class="meta">'+esc(s.date)+(s.bill?' · bill '+esc(s.bill):'')+'</div></div><div class="num">'+esc(num(s.qty))+(isSmp(s)?' pcs':' × '+esc(money(s.rate)))+'<div><button class="ghost" data-edit="sales/'+esc(s.id)+'" '+smallBtn+'>Edit</button> <button class="ghost" data-del="sales/'+esc(s.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("") : '<li><span class="meta">None yet.</span></li>') + '</ul>';
+    + '<h3 style="font-size:18px;margin-top:18px">Sales, samples and returns</h3><ul class="list">' + (ss.length ? ss.map(s=>'<li><div><b>'+esc(s.customer)+'</b>'+(s.soldAs?' <span class="meta">as '+esc(s.soldAs)+'</span>':'')+kindTag(s)+'<div class="meta">'+esc(s.date)+(s.bill?' · bill '+esc(s.bill):'')+'</div></div><div class="num">'+esc(num(s.qty))+(isSmp(s)?' pcs':' × '+esc(money(s.rate)))+'<div><button class="ghost" data-edit="sales/'+esc(s.id)+'" '+smallBtn+'>Edit</button> <button class="ghost" data-del="sales/'+esc(s.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("") : '<li><span class="meta">None yet.</span></li>') + '</ul>'
+    + '<h3 style="font-size:18px;margin-top:18px">Defective pieces</h3><ul class="list">' + (ds.length ? ds.map(x=>'<li><div><b>'+esc(x.supplier)+'</b> <span class="tag low">'+esc(x.reason)+'</span><div class="meta">'+esc(x.date)+(x.note?' · '+esc(x.note):'')+'</div>'+(x.parts||[]).map(p=>'<div class="meta">'+esc(OUT[p.t])+': '+num(p.q)+' · '+esc(p.date)+'</div>').join("")+'</div><div class="num">'+num(x.dq)+' pcs<div class="meta">'+(defWait(x) ? num(defWait(x))+' waiting' : 'All settled')+'</div><div><button class="ghost" data-dgo="'+esc(x.id)+'" '+smallBtn+'>Edit</button></div></div></li>').join("") : '<li><span class="meta">None yet.</span></li>') + '</ul>';
+  d.querySelectorAll("[data-dgo]").forEach(b => b.addEventListener("click", () => { const x = defects.find(y => y.id===b.dataset.dgo); if (!x) return; show("defect"); $("#dfShow").value = ""; openDefEdit(x); $('#dfList [data-df="'+x.id+'"]').scrollIntoView({block:"start"}); }));
   bindPdf(it, null); bindEdit(it);
   $("#dSell").addEventListener("click", () => openItem(it.id));
   if (!quiet) d.scrollIntoView({block:"start",behavior:"smooth"});
@@ -1107,7 +1110,7 @@ $("#dfAll").addEventListener("click", async () => {
 const openDefect = (id, sec) => {
   show("defect"); const d = defects.find(x => x.id===id);
   if (!d) { renderDefects(true); msg($("#dfMsg"), "This defective entry was deleted. Check the piece before selling it.", false); $("#dfMsg").scrollIntoView({block:"center"}); return; }
-  const wt = defWait(d); $("#dfShow").value = wt ? "wait" : "";
+  const wt = defWait(d); $("#dfShow").value = "";
   if (wt) openSettle(d, sec ? "seconds" : ""); else renderDefects(true);
   const done = [...new Set((d.parts||[]).map(p => OUT[p.t].toLowerCase()))].join("; ");
   msg($("#dfMsg"), (sec ? "SECONDS" : "DEFECTIVE") + " piece: " + d.item + " (" + d.reason + "). " + (wt ? "Don't sell it at the normal rate. " + num(wt) + " waiting for a decision below." : "All settled: " + done + "."), false);
