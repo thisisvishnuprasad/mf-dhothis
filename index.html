@@ -320,7 +320,7 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 <div><label for="dpSup">Supplier or weaver</label><select id="dpSup"></select></div>
 <div><label for="dpWhat">Which pieces</label><select id="dpWhat"><option value="wait">Waiting for a decision</option><option value="back">Returned to supplier</option></select></div>
 <div class="full"><button type="button" id="dpGo" style="width:100%">Print defective list (A4)</button></div></div><div id="dpMsg"></div></div>
-<p class="meta" style="margin-top:6px">DEFECTIVE label: stick it over the old QR label. Scanning it opens the defective entry, not the sale screen. It uses the label size chosen in Stock.</p>
+<p class="meta" style="margin-top:6px">DEFECTIVE label: stick it over the old QR label. Scanning it opens the seconds sale, not the normal sale screen. It uses the label size chosen in Stock.</p>
 <h3 style="font-size:20px;margin-top:20px">By supplier or weaver</h3>
 <div class="scroll"><table class="rt" id="dfSupT"></table></div>
 </section>
@@ -1111,9 +1111,15 @@ const openDefect = (id, sec) => {
   show("defect"); const d = defects.find(x => x.id===id);
   if (!d) { renderDefects(true); msg($("#dfMsg"), "This defective entry was deleted. Check the piece before selling it.", false); $("#dfMsg").scrollIntoView({block:"center"}); return; }
   const wt = defWait(d); $("#dfShow").value = "";
-  if (wt) openSettle(d, sec ? "seconds" : ""); else renderDefects(true);
+  if (wt) {
+    /* a scan goes straight to the seconds sale; the count is left empty so all waiting pieces aren't sold by mistake */
+    openSettle(d, "seconds"); $("#dfMsg").innerHTML = ""; $("#oQ").value = "";
+    msg($("#oMsg"), (sec ? "SECONDS" : "DEFECTIVE") + " piece (" + d.reason + "). Selling as seconds: enter the pieces, seconds rate and customer. If it's not a sale, change \u201cWhat happened?\u201d.", true);
+    $('#dfList [data-df="'+d.id+'"]').scrollIntoView({block:"start"}); setTimeout(() => { const q = $("#oQ"); if (q) q.focus({preventScroll:true}); }, 300); return;
+  }
+  renderDefects(true);
   const done = [...new Set((d.parts||[]).map(p => OUT[p.t].toLowerCase()))].join("; ");
-  msg($("#dfMsg"), (sec ? "SECONDS" : "DEFECTIVE") + " piece: " + d.item + " (" + d.reason + "). " + (wt ? "Don't sell it at the normal rate. " + num(wt) + " waiting for a decision below." : "All settled: " + done + "."), false);
+  msg($("#dfMsg"), (sec ? "SECONDS" : "DEFECTIVE") + " piece: " + d.item + " (" + d.reason + "). " + "All settled: " + done + ".", false);
   $("#dfMsg").scrollIntoView({block:"start", behavior:"smooth"});
 };
 const openDefLabel = d => {
