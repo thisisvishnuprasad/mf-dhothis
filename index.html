@@ -161,6 +161,7 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 #who button{min-height:36px;padding:4px 12px;font-size:14px}
 .photo{display:block;text-align:center;margin-top:8px;font-size:15px;color:var(--teal);font-weight:600;cursor:pointer;text-decoration:underline}
 .photo input{display:none}
+select[data-len]:disabled{opacity:1;color:var(--ink);-webkit-text-fill-color:var(--ink);background:transparent;border-style:dashed;appearance:none;-webkit-appearance:none}
 #sellMain[hidden],#bulk[hidden],#camBulk[hidden]{display:none}
 .bkgo{display:flex;flex-direction:column;align-items:center;width:100%;margin-top:12px;min-height:64px}
 .bkgo small{font-weight:400;font-size:14px}
@@ -261,7 +262,7 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 </div>
 <div id="bk3">
 <div class="card"><h3 style="font-size:18px;margin-bottom:10px">Same for all items</h3>
-<div class="row"><div data-lenbox="bkAllLen"></div><button type="button" id="bkLenGo">Set length on all</button></div>
+<div class="row" id="bkLenRow"><div data-lenbox="bkAllLen"></div><button type="button" id="bkLenGo">Set length on all</button></div>
 <div style="margin-top:12px"><label for="bkAllRate">Price (₹ per piece)</label><input id="bkAllRate" type="number" min="0" step="0.01" inputmode="decimal"></div>
 <div class="row" style="margin-top:8px"><button type="button" id="bkRateEmpty">Fill empty prices</button><button type="button" class="ghost" id="bkRateAll">Change all prices</button></div><div id="bkAllMsg"></div></div>
 <ul class="list" id="bkFin"></ul>
@@ -620,7 +621,8 @@ const lenTag = x => { const l = lenOf(x); return l ? '<span class="tag">'+esc(l)
 const lenHtml = (id, v, req, none) => { const o = v && !LENS.includes(v); return '<label for="'+id+'">Length</label><select id="'+id+'" data-len'+(req?' required':'')+'><option value="">'+(none||"Choose length")+'</option>'+LENS.map(l=>'<option'+(l===v?' selected':'')+'>'+l+'</option>').join("")+'<option value="other"'+(o?' selected':'')+'>Other (type it)</option></select><input id="'+id+'O" autocomplete="off" inputmode="decimal" aria-label="Other length in metres" placeholder="Length in metres, e.g. 3.6" style="margin-top:6px" value="'+(o?esc(v):'')+'"'+(o?' required':' hidden')+'>'; };
 const lenGet = id => { const v = $("#"+id).value; return v === "other" ? fixLen($("#"+id+"O").value) : v; };
 const lenSync = id => { const o = $("#"+id).value === "other", i = $("#"+id+"O"); i.hidden = !o; i.required = o; };
-const lenSet = (id, v) => { const o = v && !LENS.includes(v); $("#"+id).value = o ? "other" : v || ""; $("#"+id+"O").value = o ? v : ""; lenSync(id); };
+/* a box limited to the item's own lengths has no "Other"; with one length it is fixed and keeps it */
+const lenSet = (id, v) => { const s = $("#"+id); if (s.disabled) return; const has = [...s.options].some(x => x.value===v && v !== "other"), any = [...s.options].some(x => x.value==="other"), o = v && !has && any; s.value = o ? "other" : has ? v : ""; $("#"+id+"O").value = o ? v : ""; lenSync(id); };
 document.querySelectorAll("[data-lenbox]").forEach(d => d.innerHTML = lenHtml(d.dataset.lenbox, d.dataset.lenbox==="bLen" ? LEN0 : "", true));
 document.addEventListener("change", e => { if (!e.target.matches("select[data-len]")) return; lenSync(e.target.id); if (e.target.value === "other") $("#"+e.target.id+"O").focus(); });
 /* pieces left of each length; "" = length not set. skip = leave out one entry (used while editing it) */
@@ -635,6 +637,20 @@ const onlyLen = (id, bought) => { const m = lensOf(id), k = bought ? [...new Set
 /* purchase rate and stock value by length, as a 4 mtr and a 2 mtr dhoti cost differently */
 const avgLen = (id, len) => { const bs = buys.filter(b => b.itemId===id && !isBSmp(b) && lenOf(b)===len), q = bs.reduce((a,b)=>a+Number(b.qty||0),0); return q ? bs.reduce((a,b)=>a+Number(b.qty||0)*Number(b.rate||0),0)/q : avgOf(id); };
 const valOf = id => { const e = Object.entries(lensOf(id)); return e.some(([,q]) => q < 0) ? leftOf(id)*avgOf(id) : e.reduce((a,[l,q]) => a + q*avgLen(id, l), 0); };
+/* going out (sale, sample, bulk sale, defective): only lengths in stock. Coming back (return): only lengths ever bought (owner, 25 Dec 2026) */
+const lenChoices = (item, kind) => {
+  const m = lensOf(item), had = [...new Set(buys.filter(b => b.itemId===item && !isBSmp(b)).map(lenOf))].filter(Boolean);
+  let k = kind === "out" ? Object.keys(m).filter(l => l && m[l] > 0) : had;
+  if (!k.length) k = had.length ? had : LENS;
+  return [...k].sort((a,b) => parseFloat(b)-parseFloat(a));
+};
+const lenPick = (id, item, kind) => {
+  const s = $("#"+id), was = lenGet(id), k = lenChoices(item, kind), one = k.length === 1;
+  const html = (one ? "" : '<option value="">Choose length</option>') + k.map(l => '<option value="'+esc(l)+'">'+esc(l)+(kind === "out" ? " ("+num(availOf(item, l))+" left)" : "")+'</option>').join("");
+  const sig = item + kind + html; if (s.dataset.sig === sig) return; /* don't close a list that is open */
+  s.innerHTML = html; s.dataset.sig = sig; s.disabled = one; s.value = one ? k[0] : k.includes(was) ? was : ""; lenSync(id);
+};
+const lenFull = id => { const s = $("#"+id); if (s.dataset.sig === undefined) return; s.disabled = false; delete s.dataset.sig; s.innerHTML = '<option value="">Choose length</option>' + LENS.map(l => '<option>'+l+'</option>').join("") + '<option value="other">Other (type it)</option>'; lenSync(id); };
 /* selling speed and dead stock */
 const DAY = 86400000;
 const daysAgo = n => ymd(new Date(Date.now() - n*DAY));
@@ -830,6 +846,7 @@ const openItem = (id, quiet) => {
   $("#sellItem").innerHTML = '<div><div class="code">No. '+esc(no(id))+(it.rack?' · Rack '+esc(it.rack):'')+'</div><h3>'+esc(it.name)+tagsOf(it)+'</h3>'+(aliasesOf(it).length?'<div class="meta">Also sold as '+aliasesOf(it).map(a=>esc(a.name)+(a.party?' ('+esc(a.party)+')':'')).join(', ')+'</div>':'')+'<div class="meta">Avg purchase rate '+esc(money(avgOf(id)))+(last?' · last bought from '+esc(last.supplier)+' on '+esc(last.date):'')+'</div></div><div class="left'+({red:' lowc',amber:' ambc'}[lowLevel(it,left)]||'')+'">'+esc(num(left))+'<small>in stock'+(minOf(it)?' · min '+esc(num(minOf(it))):'')+'</small></div>'+(lenLine(id)?'<div class="meta" style="grid-column:1/-1">'+lenLine(id)+'</div>':'')+'<div class="meta" id="sAs" style="grid-column:1/-1"></div>';
   $("#sellCard").hidden = false;
   if (!quiet && bkOpen) bkShow(false);
+  if (quiet) { const l = lenGet("sLen"); lenPick("sLen", id, mode === "ret" ? "in" : "out"); if (lenGet("sLen") !== l) suggestRate(); }
   if (!quiet) { setMode("sale"); $("#scanMsg").innerHTML = ""; $("#sellMsg").innerHTML = ""; $("#sQty").value = ""; lenSet("sLen", onlyLen(id)); delete $("#sRate").dataset.typed; $("#sRate").value = ""; suggestRate(); show("sell"); $("#sellCard").scrollIntoView({block:"start",behavior:"smooth"}); setTimeout(()=>$("#sQty").focus(), 300); }
 };
 const setMode = m => {
@@ -842,6 +859,7 @@ const setMode = m => {
   $("#sSave").textContent = r ? "Save return" : sm ? "Save sample" : "Save sale";
   $("#sSave").className = r ? "red" : "";
   $("#sSave").style.background = sm ? "#9a6a12" : "";
+  if (current) lenPick("sLen", current.id, r ? "in" : "out");
   delete $("#sSave").dataset.ok; $("#sellMsg").innerHTML = ""; updTotal();
 };
 /* samples carry no rate: hide the rate box for samples and for samples coming back */
@@ -1289,6 +1307,7 @@ const dfSet = () => {
   $("#dfHint").textContent = it ? it.name + " (No. " + no(it.id) + "), " + num(leftOf(it.id)) + " in stock" : v ? "Not found yet. Pick the item from the list." : "";
   if (it && !$("#dfSup").dataset.typed) { /* filled in only when every piece came from one weaver; otherwise the code on the label decides */
     const from = [...new Map(buys.filter(b => b.itemId===it.id && !isBSmp(b)).map(b => [wKey(b.supplier), b.supplier])).values()]; $("#dfSup").value = from.length===1 ? from[0] : ""; dfSupShow(); }
+  if (it) lenPick("dfLen", it.id, "out"); else lenFull("dfLen");
   if (!$("#dfLen").dataset.typed) lenSet("dfLen", it ? onlyLen(it.id) : "");
 };
 suggest($("#dfItem"), () => items.map(i => ({label:i.name, note: num(leftOf(i.id)) + " in stock"})), () => setTimeout(dfSet, 0));
@@ -1312,7 +1331,7 @@ $("#dfForm").addEventListener("submit", async e => {
   try {
     const rec = {id, kind:"defect", itemId: it.id, item: it.name, supplier: sup, lot: lot ? lot.code : "", reason: $("#dfWhy").value, note: $("#dfNote").value.trim(), dq: q, qty: q, rate: 0, len, buyRate: b ? Number(b.rate||0) : Math.round(avgLen(it.id, len)*100)/100, customer: "", parts: $("#dfAt").value==="supplier" ? [{id: "p"+id, t:"supplier", q, date: $("#dfDate").value, note: $("#dfNote").value.trim()}] : [], date: $("#dfDate").value, ts};
     await db.doc("sales/"+id).set(rec);
-    ["#dfItem","#dfQty","#dfSup","#dfNote"].forEach(s => $(s).value = ""); lenSet("dfLen", ""); delete $("#dfLen").dataset.typed; delete $("#dfSup").dataset.typed; $("#dfHint").textContent = ""; $("#dfSupHint").textContent = "";
+    ["#dfItem","#dfQty","#dfSup","#dfNote"].forEach(s => $(s).value = ""); lenFull("dfLen"); lenSet("dfLen", ""); delete $("#dfLen").dataset.typed; delete $("#dfSup").dataset.typed; $("#dfHint").textContent = ""; $("#dfSupHint").textContent = "";
     msg($("#dfMsg"), q + " × " + it.name + " " + len + " marked as defective and taken out of stock. " + (rec.parts.length ? "Returned to " + sup + "." : "Still in shop."), true);
     $("#dfAt").value = "shop"; if (rec.parts.length) { if (btn) btn.disabled = false; return; }
     const pb = document.createElement("button"); pb.type = "button"; pb.style.cssText = "width:100%;margin-top:8px"; pb.textContent = "Print " + q + " DEFECTIVE label" + (q===1 ? "" : "s"); $("#dfMsg").append(pb);
@@ -1807,10 +1826,16 @@ const bkPast = r => { const c = norm(bk.cust), l = sales.filter(s => s.itemId===
 const bkPrice = r => { if (r.rate !== "" && !r.auto) return; const p = bkPast(r).own; r.rate = p ? p.rate : ""; r.auto = !!p; };
 const bkRowNote = r => { const it = itemById(r.id), as = it && soldAsFor(it, bk.cust), p = bkPast(r); return num(leftOf(r.id)) + ' in stock' + (lenLine(r.id) ? ' ('+lenLine(r.id)+')' : '') + (as ? ' · billed as <b>'+esc(as.name)+'</b>' : '') + (r.auto ? ' · last price to this customer' : !p.own && p.any ? ' · last sold at '+esc(money(p.any.rate))+' to '+esc(p.any.customer) : ''); };
 const bkFinal = () => {
+  const ch = new Map(bk.rows.map(r => [r.id, null])); ch.forEach((v,id) => ch.set(id, lenChoices(id, "out")));
+  bk.rows.forEach(r => { const k = ch.get(r.id); r.len = k.length === 1 ? k[0] : k.includes(r.len) ? r.len : ""; });
   bk.rows.forEach(bkPrice);
   $("#bkFin").innerHTML = bk.rows.map(r => { const i = itemById(r.id); return '<li data-bkr="'+r.k+'" style="display:block"><b>'+esc(i ? i.name : r.id)+'</b><div class="meta" data-n>'+bkRowNote(r)+'</div>'
     + '<div class="bkg"><div><label for="bq'+r.k+'">Pieces</label><input id="bq'+r.k+'" type="number" min="1" step="1" inputmode="numeric" data-bkq="'+r.k+'" value="'+esc(r.qty)+'"></div><div>'+lenHtml("bl"+r.k, r.len, false)+'</div><div><label for="br'+r.k+'">Price (₹)</label><input id="br'+r.k+'" type="number" min="0" step="0.01" inputmode="decimal" data-bkp="'+r.k+'" value="'+esc(r.rate)+'"></div></div>'
-    + '<div class="row" style="margin-top:6px"><button type="button" class="ghost" data-bks="'+r.k+'" '+smallBtn+'>+ Same item, other length</button><button type="button" class="ghost" data-bkx="'+r.k+'" '+smallBtn+'>Remove</button></div><div data-e></div></li>'; }).join("");
+    + '<div class="row" style="margin-top:6px">'+(ch.get(r.id).length > 1 ? '<button type="button" class="ghost" data-bks="'+r.k+'" '+smallBtn+'>+ Same item, other length</button>' : '')+'<button type="button" class="ghost" data-bkx="'+r.k+'" '+smallBtn+'>Remove</button></div><div data-e></div></li>'; }).join("");
+  bk.rows.forEach(r => lenPick("bl"+r.k, r.id, "out"));
+  /* one length for all is only a question when some item has two or more */
+  const all = [...new Set([...ch.values()].filter(k => k.length > 1).flat())].sort((a,b) => parseFloat(b)-parseFloat(a)), sel = $("#bkAllLen"), was = sel.value;
+  $("#bkLenRow").style.display = all.length ? "" : "none"; sel.innerHTML = '<option value="">Choose length</option>' + all.map(l => '<option>'+esc(l)+'</option>').join(""); sel.value = all.includes(was) ? was : "";
   bkTotals();
 };
 const bkRowEl = k => $('#bkFin [data-bkr="'+k+'"]');
