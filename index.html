@@ -161,6 +161,18 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 #who button{min-height:36px;padding:4px 12px;font-size:14px}
 .photo{display:block;text-align:center;margin-top:8px;font-size:15px;color:var(--teal);font-weight:600;cursor:pointer;text-decoration:underline}
 .photo input{display:none}
+#sellMain[hidden],#bulk[hidden],#camBulk[hidden]{display:none}
+.bkgo{display:flex;flex-direction:column;align-items:center;width:100%;margin-top:12px;min-height:64px}
+.bkgo small{font-weight:400;font-size:14px}
+.bksteps{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;list-style:none;margin:12px 0;padding:0;font-size:14px;color:var(--mute)}
+.bksteps li{border-top:4px solid var(--line);padding-top:6px}
+.bksteps li[aria-current=step]{border-color:var(--teal);color:var(--ink);font-weight:600}
+.bkg{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.3fr) minmax(0,1fr);gap:8px;margin-top:8px}
+.bkg input,.bkg select{padding:10px}
+#camBulk{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:6px 12px;align-items:center;width:min(100%,520px);background:#fffdf8;color:#173a33;border-radius:16px;padding:12px 14px}
+#camBulk label{color:#6b706b;margin:0}#camBulk input{background:#fff;color:#173a33;border-color:#cfc8b8;font-weight:700;text-align:center}
+#camBulk .meta{grid-column:1/-1;color:#6b706b}
+#cam.bk video{max-height:46vh}
 </style>
 
 <div class="wrap">
@@ -226,8 +238,42 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 <p id="status">Connecting…</p>
 
 <section data-panel="sell">
+<div id="bulk" hidden style="scroll-margin-top:125px">
+<div class="row" style="align-items:center"><h2 class="big" style="font-size:30px">Bulk sale</h2><button type="button" class="ghost" id="bkBack">Close, finish later</button></div>
+<ol class="bksteps"><li id="bkS1">1. Sold to</li><li id="bkS2">2. Scan items</li><li id="bkS3">3. Length and price</li></ol>
+<p id="bkWho" style="font-weight:600;margin:0"></p>
+<div id="bkMsg"></div>
+<div id="bk1"><form class="card grid" id="bkForm">
+<div class="full"><label for="bkCust">Sold to (customer)</label><input id="bkCust" autocomplete="off" required><div class="meta" id="bkCustHint" style="margin-top:4px"></div></div>
+<div><label for="bkFirm">Firm</label><select id="bkFirm"><option value="MF">MF Dhothis</option><option value="MANJU">Manju Fabrics</option></select></div>
+<div><label for="bkDate">Date</label><input id="bkDate" type="date" required></div>
+<div class="full"><label for="bkBill">Bill no. (optional)</label><input id="bkBill" autocomplete="off"></div>
+<div class="full"><button type="submit" style="width:100%">Next: scan the items</button></div></form></div>
+<div id="bk2">
+<button class="scan" id="bkScan" type="button" style="margin-top:12px">Scan items one by one<small>The camera stays open. Each item is added with a beep.</small></button>
+<label class="photo">Camera not working? Take a photo instead<input type="file" accept="image/*" capture="environment" id="bkFile"></label>
+<div class="row" style="margin-top:12px"><div><label for="bkFind">Or type item name or number</label><input id="bkFind" autocomplete="off" placeholder="e.g. 1050 DHOTHI or 12"></div><button type="button" class="ghost" id="bkFindGo">Add</button></div>
+<div id="bkScanMsg"></div>
+<h3 id="bkSum" style="font-size:20px;margin-top:18px"></h3>
+<p class="meta">Type how many pieces of each item. Scanning the same item again adds 1, unless you typed its count.</p>
+<ul class="list" id="bkRows"></ul>
+<div class="row" style="margin-top:14px"><button type="button" class="ghost" id="bkEdit">Back to customer</button><button type="button" id="bkNext" style="flex:1 1 200px">Next: length and price</button></div>
+</div>
+<div id="bk3">
+<div class="card"><h3 style="font-size:18px;margin-bottom:10px">Same for all items</h3>
+<div class="row"><div data-lenbox="bkAllLen"></div><button type="button" id="bkLenGo">Set length on all</button></div>
+<div style="margin-top:12px"><label for="bkAllRate">Price (₹ per piece)</label><input id="bkAllRate" type="number" min="0" step="0.01" inputmode="decimal"></div>
+<div class="row" style="margin-top:8px"><button type="button" id="bkRateEmpty">Fill empty prices</button><button type="button" class="ghost" id="bkRateAll">Change all prices</button></div><div id="bkAllMsg"></div></div>
+<ul class="list" id="bkFin"></ul>
+<div class="sum" id="bkTot" style="margin-top:16px"></div><p id="bkNeed" style="font-weight:600;margin:0 0 10px"></p>
+<div class="row"><button type="button" class="ghost" id="bkMore">Back to scanning</button><button type="button" id="bkSave" style="flex:1 1 200px">Save all</button></div>
+</div>
+<button type="button" class="ghost" id="bkDrop" style="width:100%;margin-top:24px;color:var(--claret);border-color:var(--claret)">Cancel this bulk sale</button>
+</div>
+<div id="sellMain">
 <button class="scan" id="scanBtn" type="button">Scan QR label<small>Opens the camera. Hold a label inside the box.</small></button>
 <label class="photo">Camera not working? Take a photo instead<input type="file" accept="image/*" capture="environment" id="scanFile"></label>
+<button type="button" class="ghost bkgo" id="bkGo"></button>
 <div class="row" style="margin-top:12px">
 <div><label for="find">Or type item name or number</label><input id="find" autocomplete="off" placeholder="e.g. 1050 DHOTHI or 12"></div>
 <button class="ghost" id="findGo">Open</button>
@@ -256,6 +302,8 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 
 <h2 style="font-size:22px;margin-top:22px">Today's sales, samples and returns</h2>
 <ul class="list" id="todaySales"></ul>
+<details id="bkOld" style="margin-top:16px" hidden><summary style="cursor:pointer;font-weight:600">Earlier bulk sales</summary><ul class="list" id="bkOldList"></ul></details>
+</div>
 </section>
 
 <section data-panel="buy" hidden>
@@ -388,7 +436,7 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 </div>
 
 </div>
-<div id="cam" hidden role="dialog" aria-label="QR scanner"><div class="frame"><video id="camVideo" playsinline muted></video></div><p id="camMsg">Point the camera at a QR label.</p><button class="ghost" id="camClose" type="button" style="color:#fff;border-color:#fff">Close</button></div>
+<div id="cam" hidden role="dialog" aria-label="QR scanner"><div class="frame"><video id="camVideo" playsinline muted></video></div><p id="camMsg">Point the camera at a QR label.</p><div id="camBulk" hidden><div><label for="cbQty">Pieces of</label><b id="cbName"></b></div><input id="cbQty" type="number" min="1" step="1" inputmode="numeric"><div class="meta" id="cbTot"></div></div><button class="ghost" id="camClose" type="button" style="color:#fff;border-color:#fff">Close</button></div>
 <datalist id="custList"></datalist><datalist id="supList"></datalist><datalist id="itemList"></datalist>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
@@ -597,7 +645,7 @@ $("#bFab").innerHTML = '<option value="">Not set</option>' + FABRICS.map(f=>'<op
 const renderAll = () => {
   if (!$("#clrBox").hidden) clrRender();
   if (!allReady()) return;
-  fillLists(); renderToday(); renderBuys(); renderDefects(); renderStock(); renderXlSum(); renderReport(); buyHint(); bSupShow(); dfSupShow();
+  fillLists(); renderToday(); renderBuys(); renderDefects(); renderStock(); renderXlSum(); renderReport(); bkBtn(); buyHint(); bSupShow(); dfSupShow();
   if (current && itemById(current.id)) openItem(current.id, true);
   if (pending) { const p = pending; pending = null; openFromCode(p); }
 };
@@ -759,6 +807,7 @@ const openItem = (id, quiet) => {
   current = it; const left = leftOf(id), last = buys.filter(b=>b.itemId===id && !isBSmp(b)).sort((a,b)=>(b.ts||0)-(a.ts||0))[0];
   $("#sellItem").innerHTML = '<div><div class="code">No. '+esc(no(id))+(it.rack?' · Rack '+esc(it.rack):'')+'</div><h3>'+esc(it.name)+tagsOf(it)+'</h3>'+(aliasesOf(it).length?'<div class="meta">Also sold as '+aliasesOf(it).map(a=>esc(a.name)+(a.party?' ('+esc(a.party)+')':'')).join(', ')+'</div>':'')+'<div class="meta">Avg purchase rate '+esc(money(avgOf(id)))+(last?' · last bought from '+esc(last.supplier)+' on '+esc(last.date):'')+'</div></div><div class="left'+({red:' lowc',amber:' ambc'}[lowLevel(it,left)]||'')+'">'+esc(num(left))+'<small>in stock'+(minOf(it)?' · min '+esc(num(minOf(it))):'')+'</small></div>'+(lenLine(id)?'<div class="meta" style="grid-column:1/-1">'+lenLine(id)+'</div>':'')+'<div class="meta" id="sAs" style="grid-column:1/-1"></div>';
   $("#sellCard").hidden = false;
+  if (!quiet && bkOpen) bkShow(false);
   if (!quiet) { setMode("sale"); $("#scanMsg").innerHTML = ""; $("#sellMsg").innerHTML = ""; $("#sQty").value = ""; lenSet("sLen", onlyLen(id)); delete $("#sRate").dataset.typed; $("#sRate").value = ""; suggestRate(); show("sell"); $("#sellCard").scrollIntoView({block:"start",behavior:"smooth"}); setTimeout(()=>$("#sQty").focus(), 300); }
 };
 const setMode = m => {
@@ -805,6 +854,7 @@ $("#sCust").addEventListener("input", () => { delete $("#sSave").dataset.ok; });
 
 const openFromCode = text => {
   if (!allReady()) { pending = text; return; }
+  if (bkOpen) return bkCode(text);
   const t = String(text).trim(), dm = t.match(DEF_CODE);
   if (dm) return openDefect(dm[2].toLowerCase(), dm[1].toLowerCase()==="sec");
   let m = t.match(/item-(\d+)/i) || t.match(/^(\d+)$/);
@@ -820,9 +870,9 @@ const openFromCode = text => {
 $("#findGo").addEventListener("click", () => openFromCode($("#find").value));
 $("#find").addEventListener("keydown", e => { if (e.key==="Enter" && !document.querySelector("#find + .sugg:not([hidden]) li[aria-selected=true]")) { e.preventDefault(); openFromCode($("#find").value); } });
 
-$("#scanFile").addEventListener("change", async e => {
+const readPhoto = async (e, out, use) => {
   const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
-  msg($("#scanMsg"), "Reading the QR…", true);
+  msg(out, "Reading the QR…", true);
   try {
     const img = await createImageBitmap(f);
     let code = null;
@@ -834,11 +884,12 @@ $("#scanFile").addEventListener("change", async e => {
       code = jsQR(d.data, cv.width, cv.height, {inversionAttempts:"attemptBoth"});
       if (code) break;
     }
-    if (!code) { msg($("#scanMsg"), "Couldn't read a QR in that photo. Hold the phone closer, keep it steady, and try again.", false); return; }
-    if (!isOurCode(code.data)) { msg($("#scanMsg"), "That QR isn't one of our item labels.", false); return; }
-    openFromCode(code.data);
-  } catch(err) { msg($("#scanMsg"), "Couldn't open that photo. Try again.", false); }
-});
+    if (!code) { msg(out, "Couldn't read a QR in that photo. Hold the phone closer, keep it steady, and try again.", false); return; }
+    if (!isOurCode(code.data)) { msg(out, "That QR isn't one of our item labels.", false); return; }
+    out.innerHTML = ""; use(code.data);
+  } catch(err) { msg(out, "Couldn't open that photo. Try again.", false); }
+};
+$("#scanFile").addEventListener("change", e => readPhoto(e, $("#scanMsg"), openFromCode));
 
 $("#sellForm").addEventListener("submit", async e => {
   e.preventDefault(); if (!db || !current) return;
@@ -877,9 +928,16 @@ const armDelete = async (b, path) => {
   else { b.dataset.armed = "1"; b.textContent = "Tap again"; b.className = "red"; }
 };
 
-const renderToday = () => {
+const renderToday = force => {
+  if (!force && document.querySelector("#sellMain [data-bkform]")) return; /* don't wipe a form being filled */
   const t = today(), list = sales.filter(s => s.date===t).sort((a,b)=>(b.ts||0)-(a.ts||0));
-  $("#todaySales").innerHTML = list.length ? list.map(s => '<li><div><b>'+esc(s.item)+'</b>'+(s.soldAs?' <span class="meta">as '+esc(s.soldAs)+'</span>':'')+lenTag(s)+kindTag(s)+'<div class="meta">'+esc(s.customer)+(s.firm==="MANJU"?' · Manju Fabrics':'')+' · '+esc(num(Math.abs(s.qty)))+(isSmp(s)?' pcs':' × '+esc(money(s.rate)))+'</div></div><div class="num">'+(isSmp(s)?'<span class="meta">no amount</span>':esc(money(s.qty*s.rate)))+'<div><button class="ghost" data-edit="sales/'+esc(s.id)+'" '+smallBtn+'>Edit</button> <button class="ghost" data-del="sales/'+esc(s.id)+'" '+smallBtn+'>Delete</button></div></div></li>').join("")
+  const li = s => '<li><div><b>'+esc(s.item)+'</b>'+(s.soldAs?' <span class="meta">as '+esc(s.soldAs)+'</span>':'')+lenTag(s)+kindTag(s)+'<div class="meta">'+esc(s.customer)+(s.firm==="MANJU"?' · Manju Fabrics':'')+' · '+esc(num(Math.abs(s.qty)))+(isSmp(s)?' pcs':' × '+esc(money(s.rate)))+'</div></div><div class="num">'+(isSmp(s)?'<span class="meta">no amount</span>':esc(money(s.qty*s.rate)))+'<div><button class="ghost" data-edit="sales/'+esc(s.id)+'" '+smallBtn+'>Edit</button> <button class="ghost" data-del="sales/'+esc(s.id)+'" '+smallBtn+'>Delete</button></div></div></li>';
+  const seen = new Set(), open = new Set([...document.querySelectorAll("#sellMain details[data-bulk][open]")].map(d => d.dataset.bulk));
+  const bline = (id, old) => { const g = sales.filter(x => x.bulk===id).sort((a,b)=>(a.ts||0)-(b.ts||0)), s = g[0];
+    return '<li style="display:block" data-bkli="'+esc(id)+'"><details data-bulk="'+esc(id)+'"'+(open.has(id)?' open':'')+'><summary style="cursor:pointer"><b>Bulk sale: '+esc(s.customer)+'</b><div class="meta">'+(old ? esc(String(s.date).split("-").reverse().join("-"))+' · ' : '')+num(g.length)+(g.length===1?' entry':' entries')+' · '+num(g.reduce((a,x)=>a+Number(x.qty||0),0))+' pcs · '+esc(money(g.reduce((a,x)=>a+Number(x.qty||0)*Number(x.rate||0),0)))+(s.bill?' · bill '+esc(s.bill):'')+' · tap to see items</div></summary><ul class="list">'+g.map(li).join("")+'</ul></details><div class="row" style="margin-top:6px"><button type="button" class="ghost" data-bked="'+esc(id)+'" '+smallBtn+'>Edit customer, bill or date</button><button type="button" class="ghost" data-delbulk="'+esc(id)+'" '+smallBtn+'>Delete all</button></div></li>'; };
+  const oldB = [...new Set([...sales].filter(s => s.bulk && s.date!==t).sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.ts||0)-(a.ts||0)).map(s => s.bulk))].filter(id => !list.some(s => s.bulk===id)).slice(0,30);
+  $("#bkOld").hidden = !oldB.length; $("#bkOldList").innerHTML = oldB.map(id => bline(id, true)).join("");
+  $("#todaySales").innerHTML = list.length ? list.map(s => { if (!s.bulk) return li(s); if (seen.has(s.bulk)) return ""; seen.add(s.bulk); return bline(s.bulk); }).join("")
     : '<li><span class="meta">Nothing yet today.</span></li>';
 };
 
@@ -900,7 +958,7 @@ const renameItem = async (it, name) => {
   for (let i=0;i<ops.length;i+=400) { const b = db.batch(); ops.slice(i,i+400).forEach(f => f(b)); await b.commit(); }
 };
 let editNo = 0;
-const refreshAfterEdit = () => { renderToday(); renderBuys(true); if (detailId && !$("#itemDetail").hidden) openDetail(detailId, true); };
+const refreshAfterEdit = () => { renderToday(true); renderBuys(true); if (detailId && !$("#itemDetail").hidden) openDetail(detailId, true); };
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-edit]"); if (!b) return;
   const [col, id] = b.dataset.edit.split("/"), li = b.closest("li"), isSale = col === "sales";
@@ -910,7 +968,7 @@ document.addEventListener("click", e => {
   const uid = ++editNo, f = x => 'e_' + x + '_' + uid;
   li.innerHTML = '<form class="grid" style="width:100%" data-editform>'
     + '<div class="full"><b>Edit: '+esc(r.item)+'</b> <span class="tag">'+kName+'</span></div>'
-    + (isSale ? '' : '<div class="full"><label for="'+f("i")+'">Item</label><input id="'+f("i")+'" required autocomplete="off" value="'+esc(r.item)+'"></div>')
+    + (isSale && r.defId && !defects.some(d => d.id===r.defId) ? '' : '<div class="full"><label for="'+f("i")+'">Item</label><input id="'+f("i")+'" required autocomplete="off" value="'+esc(r.item)+'"><div class="meta" id="'+f("h")+'" style="margin-top:4px"></div></div>')
     + '<div><label for="'+f("q")+'">Pieces</label><input id="'+f("q")+'" type="number" min="1" step="1" inputmode="numeric" required value="'+Math.abs(Number(r.qty))+'"></div>'
     + '<div>'+lenHtml(f("l"), lenOf(r), true)+'</div>'
     + (noR ? '' : '<div><label for="'+f("r")+'">'+(k==="smpIn"?'Cost per piece (₹, 0 if free)':'Rate (₹)')+'</label><input id="'+f("r")+'" type="number" min="0" step="0.01" inputmode="decimal" '+(k==="smpIn"?'':'required ')+'value="'+esc(r.rate||0)+'"></div>')
@@ -922,6 +980,17 @@ document.addEventListener("click", e => {
   const fm = li.querySelector("form"), m = li.querySelector("[data-edit-msg]");
   if (isSale) suggest($("#"+f("p")), () => uniqNames([...PARTIES, ...sales.map(s=>s.customer)]).map(c => ({label:c})));
   else { suggest($("#"+f("i")), () => uniqNames(items.map(i=>i.name)).map(c => ({label:c}))); suggest($("#"+f("p")), supSrc); }
+  /* sale of the wrong item: the entry can be moved to the right one here */
+  const toItem = () => { const v = $("#"+f("i")).value; return norm(v)===norm(r.item) ? itemById(r.itemId) : itemByName(v) || itemByName(fixName(v)) || itemByAlias(v) || (/^\d+$/.test(v.trim()) ? items.find(i => Number(no(i.id))===Number(v)) : null); };
+  if (isSale && $("#"+f("i"))) {
+    suggest($("#"+f("i")), itemSrc, o => { const it = itemById(o.id); if (it) { $("#"+f("i")).value = it.name; itHint(); } });
+    const itHint = () => { const v = $("#"+f("i")).value.trim(), it = toItem(), h = $("#"+f("h")); if (it && it.id===r.itemId) { h.textContent = ""; return; }
+      if (!it) { h.textContent = v ? "Pick the right item from the list." : ""; return; }
+      if (onlyLen(it.id)) lenSet(f("l"), onlyLen(it.id));
+      const c = norm($("#"+f("p")).value), l = lenGet(f("l")), past = noR ? null : sales.filter(s => s.itemId===it.id && kindOf(s)==="sale" && !s.seconds && norm(s.customer)===c && (!l || lenOf(s)===l)).sort((a,b)=>(b.ts||0)-(a.ts||0))[0];
+      h.textContent = "Changing to " + it.name + " (No. " + no(it.id) + "), " + num(leftOf(it.id)) + " in stock." + (noR ? "" : past ? " Last price to this customer: " + money(past.rate) + "." : " Check the rate.") + (r.defId ? " The defective entry will change with it." : ""); };
+    ["input","change"].forEach(x => $("#"+f("i")).addEventListener(x, itHint));
+  }
   li.querySelector("[data-edit-cancel]").addEventListener("click", refreshAfterEdit);
   $("#"+f("q")).focus();
   fm.addEventListener("submit", async ev => {
@@ -932,6 +1001,17 @@ document.addEventListener("click", e => {
     if (!who) return msg(m, isSale ? "Enter the party." : "Enter the supplier.", false);
     if (r.defId && q !== Number(r.qty)) return msg(m, "This is a seconds sale. To change the pieces, tap Undo in the Defective tab and enter it again.", false);
     const left = leftOf(r.itemId), oldQ = Number(r.qty) || 0, len = lenGet(f("l")), lenCh = len !== lenOf(r);
+    const D = r.defId && defects.find(d => d.id===r.defId), dTo = D ? toItem() : null;
+    if (D && !dTo) return msg(m, "There's no item called " + $("#"+f("i")).value.trim() + ". Pick it from the list.", false);
+    if (D && dTo.id !== r.itemId) {
+      const mv = defMove(D, dTo, len, Number(D.dq), D.parts||[], D.supplier); if (mv.err) return msg(m, mv.err, false);
+      const b = db.batch(), sb = fm.querySelector("button[type=submit]"); sb.disabled = true;
+      b.update(db.doc("sales/"+D.id), mv.up);
+      mv.linked.forEach(s => b.update(db.doc("sales/"+s.id), {...mv.up, soldAs:"", ...(s.id===r.id ? {rate, customer: who, date: $("#"+f("d")).value, bill: $("#"+f("b")).value.trim(), firm: $("#"+f("f")).value} : {})}));
+      try { await b.commit(); refreshAfterEdit(); renderDefects(true); msg($("#scanMsg"), "Item changed from " + r.item + " to " + dTo.name + ", in the seconds sale and the defective entry. Stock of both is corrected.", true); }
+      catch(err) { sb.disabled = false; msg(m, "Not saved. Check your connection and try again.", false); }
+      return;
+    }
     if (r.defId && lenCh) return msg(m, "This is a seconds sale. Change the length in the Defective tab.", false);
     /* purchase under the wrong item: move it to the right one, or correct the name if this is the item's only entry */
     let move = null, rename = "";
@@ -950,20 +1030,31 @@ document.addEventListener("click", e => {
         }
       }
     }
+    if (isSale && !r.defId) {
+      const to = toItem(); if (!to) return msg(m, "There's no item called " + $("#"+f("i")).value.trim() + ". Pick it from the list, or add it in Purchase first.", false);
+      if (to.id !== r.itemId) {
+        const back = k === "return" || k === "sampleBack", L = lenOf(r);
+        if (!back && q > leftOf(to.id)) return msg(m, "Only " + num(Math.max(0,leftOf(to.id))) + " in stock for " + to.name + ". Check the item and the count.", false);
+        if (!back && q > availOf(to.id, len)) return msg(m, "Only " + num(availOf(to.id, len)) + " of " + len + " in stock for " + to.name + ". Check the length and the count.", false);
+        /* a return moved to another item takes its pieces out of the old item's stock */
+        if (back && availOf(r.itemId, L) < Math.abs(oldQ)) return msg(m, "Can't change the item: the returned pieces of " + r.item + " are already sold.", false);
+        move = to;
+      }
+    }
     /* stock check: a sale or sample can use what's left plus its own old pieces; a purchase can't drop below what has already gone out */
-    if ((k === "sale" || k === "sample") && q > left + oldQ) return msg(m, "Only " + (left + oldQ) + " pieces available for " + r.item + ". Check the count.", false);
+    if (!move && (k === "sale" || k === "sample") && q > left + oldQ) return msg(m, "Only " + (left + oldQ) + " pieces available for " + r.item + ". Check the count.", false);
     if (k === "buy" && !move && q < oldQ - left) return msg(m, "Can't reduce below " + (oldQ - left) + " pieces: the rest are already sold or given out.", false);
-    if ((k === "sale" || k === "sample") && !r.defId && (lenCh || q > oldQ) && q > availOf(r.itemId, len, r.id)) return msg(m, "Only " + availOf(r.itemId, len, r.id) + " of " + len + " available for " + r.item + ". Check the length and the count.", false);
+    if (!move && (k === "sale" || k === "sample") && !r.defId && (lenCh || q > oldQ) && q > availOf(r.itemId, len, r.id)) return msg(m, "Only " + availOf(r.itemId, len, r.id) + " of " + len + " available for " + r.item + ". Check the length and the count.", false);
     if (k === "buy" && !move && (lenCh || q < oldQ)) { const now = lensOf(r.itemId), nx = lensOf(r.itemId, r.id); nx[len] = (nx[len]||0) + q;
       if (lenShort(nx) > 0 && lenShort(nx) > lenShort(now)) return msg(m, "Can't save: more pieces of one length are already sold or given out than this would leave. Check the length on the sales of " + r.item + " first.", false); }
     const neg = k === "return" || k === "sampleBack";
     const up = isSale
       ? {qty: neg ? -q : q, rate, customer: who, date: $("#"+f("d")).value, bill: $("#"+f("b")).value.trim(), firm: $("#"+f("f")).value}
       : {qty: q, rate, supplier: who, date: $("#"+f("d")).value, bill: $("#"+f("b")).value.trim()};
-    if (isSale) { const it = itemById(r.itemId), as = it ? soldAsFor(it, who) : null; up.soldAs = as ? as.name : ""; }
-    up.len = len; if (isSale && lenCh && !r.defId) up.buyRate = Math.round(avgLen(r.itemId, len)*100)/100;
+    if (isSale) { const it = move || itemById(r.itemId), as = it ? soldAsFor(it, who) : null; up.soldAs = as ? as.name : ""; }
+    up.len = len; if (isSale && (lenCh || move) && !r.defId) up.buyRate = Math.round(avgLen(move ? move.id : r.itemId, len)*100)/100;
     const btn = fm.querySelector("button[type=submit]"); btn.disabled = true;
-    if (move) { up.itemId = move.id; up.item = move.name; up.labels = 0; }
+    if (move) { up.itemId = move.id; up.item = move.name; if (!isSale) up.labels = 0; }
     try {
       /* weaver changed: a corrected spelling keeps its code (labels stay right) when no other purchase uses the old name */
       let wNote = "";
@@ -972,6 +1063,7 @@ document.addEventListener("click", e => {
         else if (old && !wByName(who) && wKey(who)!==NO_CODE && !buys.some(x => x.id!==r.id && wKey(x.supplier)===wKey(old.name)) && !defects.some(x => wKey(x.supplier)===wKey(old.name))) { await db.doc("sales/"+old.id).update({name: who}); wNote = " " + who + " keeps the code " + old.code + "."; }
         else { const c = await ensureCode(who); if (c) wNote = " " + who + " is " + c + ". Print new labels for these pieces if they carry another code."; } }
       await db.doc(col + "/" + id).update(up); if (rename) await renameItem(itemById(r.itemId), rename); refreshAfterEdit();
+      if (isSale && move) msg($("#scanMsg"), "Item changed from " + r.item + " to " + move.name + ". Stock of both is corrected.", true);
       if (!isSale) msg($("#buyMsg"), (move ? "Moved to " + move.name + ". Its QR is No. " + no(move.id) + ", so print new labels for these pieces." : rename ? "Name corrected to " + rename + ". The QR is the same; print new labels if the old name is on them." : "Purchase corrected. Stock updated.") + wNote, true); }
     catch(err) { btn.disabled = false; msg(m, "Not saved. Check your connection and try again.", false); }
   });
@@ -1266,17 +1358,33 @@ const openDefLabel = d => {
   });
 };
 /* correct a defective entry; it keeps its id, so stickers already on the pieces still work */
+/* defective entry under the wrong item: the entry and its seconds sales move together, as they are the same pieces */
+const itemTyped = v => itemByName(v) || itemByName(fixName(v)) || itemByAlias(v) || (/^\d+$/.test(String(v).trim()) ? items.find(i => Number(no(i.id))===Number(v)) : null) || null;
+const defMove = (d, to, len, q, parts, sup) => {
+  const need = defQty(q, parts) + parts.filter(p => p.t==="seconds").reduce((a,p)=>a+Number(p.q),0), L = leftOf(to.id), A = availOf(to.id, len);
+  if (need > L) return {err: "Only " + num(Math.max(0,L)) + " in stock for " + to.name + ", but this entry needs " + num(need) + "."};
+  if (need > A) return {err: "Only " + num(A) + " of " + len + " in stock for " + to.name + ", but this entry needs " + num(need) + ". Check the length."};
+  const b = lastBuy(to.id, sup, len), up = {itemId: to.id, item: to.name, len, buyRate: b ? Number(b.rate||0) : Math.round(avgLen(to.id, len)*100)/100};
+  return {up, linked: sales.filter(s => s.defId===d.id)};
+};
 const openDefEdit = d => {
   renderDefects(true); const box = $('#dfList [data-df="'+d.id+'"]'), back = partSum(d,"supplier") > 0, whys = [...$("#dfWhy").options].map(o => o.value);
   if (d.reason && !whys.includes(d.reason)) whys.push(d.reason);
   box.innerHTML = '<form class="grid" style="grid-column:1/-1;width:100%" data-outform><div class="full"><b>'+esc(d.item)+'</b> <span class="meta">Edit defective entry</span></div>'
+    + '<div class="full"><label for="xI">Item</label><input id="xI" autocomplete="off" required value="'+esc(d.item)+'"><div class="meta" id="xIH" style="margin-top:4px"></div></div>'
     + '<div><label for="xQ">Defective pieces</label><input id="xQ" type="number" min="1" step="1" inputmode="numeric" required value="'+esc(d.dq)+'"></div>'
     + '<div>'+lenHtml("xLen", lenOf(d), true)+'</div>'
     + '<div><label for="xW">Reason</label><select id="xW">'+whys.map(w => '<option'+(w===d.reason?' selected':'')+'>'+esc(w)+'</option>').join("")+'</select></div>'
     + '<div class="full"><label for="xS">Supplier or weaver</label><input id="xS" autocomplete="off" required value="'+esc(d.supplier)+'">'+(back?'<div class="meta">Changing the name also moves the returned pieces to that supplier.</div>':'')+'</div>'
     + '<div><label for="xD">Date</label><input id="xD" type="date" required value="'+esc(d.date)+'"></div><div><label for="xN">Note (optional)</label><input id="xN" autocomplete="off" value="'+esc(d.note||"")+'"></div>'
-    + '<div class="full row"><button type="submit">Save changes</button><button type="button" class="ghost" id="xX">Cancel</button></div><div class="full meta">Wrong item? Delete this entry and add it again.</div><div class="full" id="xMsg"></div></form>';
+    + '<div class="full row"><button type="submit">Save changes</button><button type="button" class="ghost" id="xX">Cancel</button></div><div class="full" id="xMsg"></div></form>';
   suggest($("#xS"), supSrc);
+  const xTo = () => norm($("#xI").value)===norm(d.item) ? itemById(d.itemId) : itemTyped($("#xI").value);
+  const xHint = () => { const it = xTo(), v = $("#xI").value.trim(), n = sales.filter(s => s.defId===d.id).length; if (it && it.id===d.itemId) { $("#xIH").textContent = ""; return; }
+    if (!it) { $("#xIH").textContent = v ? "Pick the right item from the list." : ""; return; } if (onlyLen(it.id)) lenSet("xLen", onlyLen(it.id));
+    $("#xIH").textContent = "Changing to " + it.name + " (No. " + no(it.id) + "), " + num(leftOf(it.id)) + " in stock. Check the weaver too." + (n ? " Its seconds sale" + (n>1?"s":"") + " will change with it." : ""); };
+  suggest($("#xI"), itemSrc, o => { const it = itemById(o.id); if (it) { $("#xI").value = it.name; xHint(); } });
+  ["input","change"].forEach(x => $("#xI").addEventListener(x, xHint));
   $("#xX").addEventListener("click", () => renderDefects(true));
   box.querySelector("form").addEventListener("submit", async ev => {
     ev.preventDefault(); const cur = defects.find(x => x.id===d.id); if (!cur) return renderDefects(true);
@@ -1289,16 +1397,21 @@ const openDefEdit = d => {
       if (parts.length !== 1 || parts[0].t==="seconds") return msg($("#xMsg"), done + " pieces are already settled, so it can't be less than " + done + ". Edit or undo those first.", false);
       parts = [{...parts[0], q}];
     }
-    if (more > leftOf(cur.itemId)) return msg($("#xMsg"), "Only " + num(leftOf(cur.itemId)) + " more in stock for " + cur.item + ".", false);
+    const to = xTo(); if (!to && norm($("#xI").value)!==norm(cur.item)) return msg($("#xMsg"), "There's no item called " + $("#xI").value.trim() + ". Pick it from the list.", false);
+    const mv = to && to.id !== cur.itemId ? defMove(cur, to, lenGet("xLen"), q, parts, sup) : null; if (mv && mv.err) return msg($("#xMsg"), mv.err, false);
+    if (!mv && more > leftOf(cur.itemId)) return msg($("#xMsg"), "Only " + num(leftOf(cur.itemId)) + " more in stock for " + cur.item + ".", false);
     const len = lenGet("xLen"), lenCh = len !== lenOf(cur);
-    if (lenCh && partSum(cur,"seconds")) return msg($("#xMsg"), "Some pieces are already sold as seconds. Undo that first to change the length.", false);
-    if ((lenCh || more > 0) && defQty(q, parts) > availOf(cur.itemId, len, cur.id)) return msg($("#xMsg"), "Only " + availOf(cur.itemId, len, cur.id) + " of " + len + " in stock for " + cur.item + ".", false);
+    if (!mv && lenCh && partSum(cur,"seconds")) return msg($("#xMsg"), "Some pieces are already sold as seconds. Undo that first to change the length.", false);
+    if (!mv && (lenCh || more > 0) && defQty(q, parts) > availOf(cur.itemId, len, cur.id)) return msg($("#xMsg"), "Only " + availOf(cur.itemId, len, cur.id) + " of " + len + " in stock for " + cur.item + ".", false);
     const up = {len, dq: q, parts, qty: defQty(q, parts), reason: $("#xW").value, date: $("#xD").value, note: $("#xN").value.trim()};
     if (lenCh || norm(sup) !== norm(cur.supplier)) { const b = lastBuy(cur.itemId, sup, len); up.buyRate = b ? Number(b.rate||0) : Math.round(avgLen(cur.itemId, len)*100)/100; }
     if (sup !== cur.supplier) { up.supplier = sup; const l = lotRead($("#xS").value); if (wKey(sup)!==wKey(cur.supplier)) up.lot = l && l.date ? l.code : ""; }
+    if (mv) Object.assign(up, mv.up);
     ev.submitter && (ev.submitter.disabled = true);
-    try { await db.doc("sales/"+cur.id).update(up); renderDefects(true);
-      msg($("#dfMsg"), "Changed: " + q + " × " + cur.item + ". Stock is corrected." + (more > 0 ? " Print " + more + " more label" + (more===1?"":"s") + "." : up.reason !== cur.reason || up.date !== cur.date ? " The old sticker still scans, but shows the old reason or date." : ""), true); $("#dfMsg").scrollIntoView({block:"start"});
+    try {
+      const x = db.batch(); x.update(db.doc("sales/"+cur.id), up); if (mv) mv.linked.forEach(s => x.update(db.doc("sales/"+s.id), {...mv.up, soldAs:""})); await x.commit(); renderDefects(true);
+      if (mv) msg($("#dfMsg"), "Item changed from " + cur.item + " to " + to.name + ". Stock of both is corrected." + (defWait(up) > 0 ? " Print a new DEFECTIVE label for " + defWait(up) + (defWait(up)===1 ? " piece." : " pieces.") : ""), true);
+      else msg($("#dfMsg"), "Changed: " + q + " × " + cur.item + ". Stock is corrected." + (more > 0 ? " Print " + more + " more label" + (more===1?"":"s") + "." : up.reason !== cur.reason || up.date !== cur.date ? " The old sticker still scans, but shows the old reason or date." : ""), true); $("#dfMsg").scrollIntoView({block:"start"});
     } catch(err) { ev.submitter && (ev.submitter.disabled = false); msg($("#xMsg"), "Not saved. Check your connection and try again.", false); }
   });
 };
@@ -1490,7 +1603,7 @@ const period = () => {
   if (p==="custom") { const f = $("#rFrom").value || "0000-01-01", e = $("#rTo").value || "9999-12-31"; return [f, e, ($("#rFrom").value||"start") + " to " + ($("#rTo").value||"today")]; }
   return ["0000-01-01", "9999-12-31", "All time"];
 };
-const group = (rows, key) => { const m = new Map(); for (const s of rows) { const k = key(s); const g = m.get(k) || {k, n:0, pcs:0, amt:0, prof:0, rAmt:0}; const a = Number(s.qty||0)*Number(s.rate||0); if (kindOf(s)==="sale") g.n++; else g.rAmt -= a; g.pcs += Number(s.qty||0); g.amt += a; g.prof += Number(s.qty||0)*(Number(s.rate||0)-Number(s.buyRate||0)); m.set(k, g); } return [...m.values()]; };
+const group = (rows, key) => { const m = new Map(); for (const s of rows) { const k = key(s); const g = m.get(k) || {k, n:0, pcs:0, amt:0, prof:0, rAmt:0}; const a = Number(s.qty||0)*Number(s.rate||0); if (kindOf(s)==="sale") { if (!s.bulk || !(g.bulks = g.bulks || new Set()).has(s.bulk)) { g.n++; if (s.bulk) g.bulks.add(s.bulk); } } else g.rAmt -= a; g.pcs += Number(s.qty||0); g.amt += a; g.prof += Number(s.qty||0)*(Number(s.rate||0)-Number(s.buyRate||0)); m.set(k, g); } return [...m.values()]; };
 const smpRows = () => { const m = new Map(); for (const s of sales.filter(isSmp)) { const k = norm(s.customer)+"|"+s.itemId+"|"+lenOf(s); const g = m.get(k) || {cust:s.customer, item:s.item, len:lenOf(s), pcs:0, cost:0}; g.pcs += Number(s.qty||0); g.cost += Number(s.qty||0)*Number(s.buyRate||0); m.set(k, g); } return [...m.values()].filter(g => g.pcs !== 0).sort((a,b)=>a.cust.localeCompare(b.cust)||a.item.localeCompare(b.item)); };
 const reportData = () => {
   const [f, t, label] = period();
@@ -1575,18 +1688,212 @@ document.querySelectorAll("[data-wvlist]").forEach(b => b.addEventListener("clic
 /* a typed code turns into the name when leaving the box */
 ["#bSup","#dfSup"].forEach(s => $(s).addEventListener("change", () => { const w = wByCode($(s).value); if (w && !(s==="#dfSup" && lotRead($(s).value))) $(s).value = w.name; }));
 
+/* bulk sale: customer once, scan every variety, then length and price for all, one save.
+   The unfinished sale is kept on this phone (localStorage) so a call or a closed page doesn't lose it. */
+const BK_MAX = 400; /* one Firestore batch, so all entries are saved together or none */
+let bk = null, bkOpen = false, bkSeen = new Map(), bkLast = null, bkBusy = false;
+try { const d = JSON.parse(localStorage.getItem("mf.bulk") || "null"); if (d && Array.isArray(d.rows)) bk = d; } catch {}
+const bkKeep = () => { try { bk ? localStorage.setItem("mf.bulk", JSON.stringify(bk)) : localStorage.removeItem("mf.bulk"); } catch {} };
+const bkQty = r => { const q = Number(r.qty); return Number.isInteger(q) && q > 0 ? q : 0; };
+const bkPcs = () => bk.rows.reduce((a,r) => a + bkQty(r), 0);
+const bkVar = () => new Set(bk.rows.map(r => r.id)).size;
+const bkSay = n => n + (n===1 ? " item" : " items");
+const bkBtn = () => {
+  /* page was closed just as the sale was being saved, and the save did go through: drop the leftover list so it can't be saved twice */
+  if (bk && bk.save && !bkBusy && sales.some(s => s.bulk === bk.save)) { bk = null; bkKeep(); if (bkOpen) return bkShow(false); }
+  $("#bkGo").innerHTML = bk && bk.cust ? 'Continue bulk sale<small>'+esc(bk.cust)+' · '+bkSay(bkVar())+', '+num(bkPcs())+' pcs, not saved yet</small>' : 'Bulk sale<small>Many items to one customer, saved together</small>'; };
+const bkShow = (open, step) => {
+  bkOpen = open; $("#bulk").hidden = !open; $("#sellMain").hidden = open; bkBtn(); if (!open) return;
+  if (!bk) bk = {cust:"", firm:$("#sFirm").value, date:today(), bill:"", rows:[], n:0, step:1};
+  bk.step = step || bk.step || 1; if (bk.step > 1 && !bk.cust) bk.step = 1; if (bk.step === 3 && !bk.rows.length) bk.step = 2;
+  [1,2,3].forEach(n => { $("#bk"+n).hidden = n !== bk.step; $("#bkS"+n).setAttribute("aria-current", n === bk.step ? "step" : "false"); });
+  $("#bkWho").textContent = bk.step > 1 ? bk.cust + " · " + (bk.firm==="MANJU" ? "Manju Fabrics" : "MF Dhothis") + " · " + bk.date.split("-").reverse().join("-") + (bk.bill ? " · bill " + bk.bill : "") : "";
+  $("#bkMsg").innerHTML = "";
+  if (bk.step === 1) { $("#bkCust").value = bk.cust; $("#bkFirm").value = bk.firm; $("#bkDate").value = bk.date; $("#bkBill").value = bk.bill; $("#bkCustHint").textContent = custHint(bk.cust); }
+  if (bk.step === 2) bkList();
+  if (bk.step === 3) bkFinal();
+  bkKeep();
+};
+const bkTop = () => $("#bulk").scrollIntoView({block:"start"});
+/* short beep; high = added, low = not added */
+let bkAc = null;
+const bkBeep = ok => { try { bkAc = bkAc || new (window.AudioContext || window.webkitAudioContext)(); bkAc.resume(); const o = bkAc.createOscillator(), g = bkAc.createGain(); o.frequency.value = ok ? 1100 : 300; g.gain.value = 0.15; o.connect(g); g.connect(bkAc.destination); o.start(); o.stop(bkAc.currentTime + (ok ? 0.09 : 0.3)); } catch {} if (navigator.vibrate) navigator.vibrate(ok ? 60 : [90,60,90]); };
+const bkNote = (text, ok) => { $("#camMsg").textContent = text; msg($("#bkScanMsg"), text, ok); };
+/* add one piece of an item. A second scan adds 1, but never changes a count typed by hand */
+const bkAdd = id => {
+  const it = itemById(id); if (!it) { bkBeep(false); bkNote("Item not found. Add it in Purchase first.", false); return; }
+  let r = [...bk.rows].reverse().find(x => x.id === id), t;
+  if (!r) {
+    if (bk.rows.length >= BK_MAX) { bkBeep(false); bkNote("One bulk sale can hold " + BK_MAX + " items. Save this one, then start another.", false); return; }
+    r = {k: ++bk.n, id, qty:1, len: onlyLen(id), rate:""}; bk.rows.push(r); t = it.name + " added. Item " + bkVar() + ".";
+  } else if (r.typed) { t = it.name + " is already in the list with " + r.qty + ". Change the count if needed."; bkLast = r.k; bkBeep(false); bkNote(t, false); bkCam(); return; }
+  else { r.qty = bkQty(r) + 1; t = it.name + ": now " + r.qty + " pcs."; }
+  bkLast = r.k; const left = leftOf(id), q = bk.rows.filter(x => x.id===id).reduce((a,x) => a + bkQty(x), 0), low = q > left;
+  bkBeep(!low); bkNote(t + (low ? " Only " + num(Math.max(0,left)) + " in stock!" : ""), !low); bkKeep(); bkList(); bkCam();
+};
+const bkCode = text => {
+  const t = String(text).trim(), dm = t.match(DEF_CODE), m = t.match(/item-(\d+)/i) || t.match(/^(\d+)$/);
+  if (!bk || !bk.cust) { bkShow(true, 1); return msg($("#bkMsg"), "Enter who it is sold to first.", false); }
+  if (bk.step !== 2) bkShow(true, 2);
+  if (dm) { bkBeep(false); bkNote((dm[1].toLowerCase()==="sec" ? "SECONDS" : "DEFECTIVE") + " piece. Not added. Sell it from the Defective tab.", false); return; }
+  if (m) return bkAdd("item-" + String(parseInt(m[1],10)).padStart(4,"0"));
+  const it = itemByName(t) || itemByName(fixName(t)) || itemByAlias(t), sq = squash(t), hits = it ? [it] : sq ? items.filter(i => squash(i.name).includes(sq)) : [];
+  if (hits.length === 1) return bkAdd(hits[0].id);
+  bkNote(hits.length ? hits.length + " items match \u201c" + t + "\u201d. Pick one from the list." : "No item matches that.", false);
+};
+/* camera stays open: a label held in view counts once; it counts again only after it was away for 2 seconds */
+const bkGot = text => {
+  if (!isOurCode(text)) { $("#camMsg").textContent = "That QR isn't one of our item labels."; return; }
+  const k = (String(text).match(/item-\d+/i) || String(text).match(DEF_CODE) || [text])[0].toLowerCase(), now = Date.now(), was = bkSeen.get(k) || 0;
+  bkSeen.set(k, now); if (now - was > 2000) bkCode(text);
+};
+const bkCam = () => {
+  const r = bk && bk.rows.find(x => x.k === bkLast); $("#camBulk").hidden = !(bkOpen && r); if (!r) return;
+  $("#cbName").textContent = (itemById(r.id)||{}).name || ""; if (document.activeElement !== $("#cbQty")) $("#cbQty").value = r.qty; $("#cbTot").textContent = bkSay(bkVar()) + ", " + num(bkPcs()) + " pcs in this sale";
+};
+const bkSetQty = (k, v) => { const r = bk.rows.find(x => x.k === k); if (!r) return; r.qty = v === "" ? "" : Number(v); r.typed = true; bkKeep(); bkTotals(); };
+const bkTotals = () => {
+  $("#bkSum").textContent = bk.rows.length ? bkSay(bkVar()) + ", " + num(bkPcs()) + " pcs" : "Nothing scanned yet";
+  $("#bkNext").disabled = !bk.rows.length;
+  const amt = bk.rows.reduce((a,r) => a + bkQty(r)*(Number(r.rate)||0), 0), no$ = bk.rows.filter(r => r.rate === "").length, noL = bk.rows.filter(r => !r.len).length;
+  $("#bkTot").innerHTML = '<div><b>'+num(bkVar())+'</b><span>items</span></div><div><b>'+num(bkPcs())+'</b><span>pieces</span></div><div><b>'+money(amt)+'</b><span>total</span></div>';
+  $("#bkNeed").textContent = no$ || noL ? [noL ? noL + " without length" : "", no$ ? no$ + " without price" : ""].filter(Boolean).join(", ") : "All lengths and prices are filled.";
+};
+const bkList = () => {
+  $("#bkRows").innerHTML = [...bk.rows].reverse().map(r => { const i = itemById(r.id); return '<li><div><b>'+esc(i ? i.name : r.id)+'</b><div class="meta">No. '+esc(no(r.id))+' · '+num(leftOf(r.id))+' in stock'+(r.len ? ' · '+esc(r.len) : '')+'</div></div><div style="display:flex;gap:8px;align-items:center"><input type="number" min="1" step="1" inputmode="numeric" data-bkq="'+r.k+'" value="'+esc(r.qty)+'" aria-label="Pieces of '+esc(i ? i.name : "")+'" style="width:84px"><button type="button" class="ghost" data-bkx="'+r.k+'" aria-label="Remove '+esc(i ? i.name : "")+'" style="padding:8px 12px">✕</button></div></li>'; }).join("");
+  bkTotals();
+};
+/* price: the last rate given to this same customer is filled in; another customer's rate is only shown, as rates differ by party */
+const bkPast = r => { const c = norm(bk.cust), l = sales.filter(s => s.itemId===r.id && kindOf(s)==="sale" && !s.seconds && (!r.len || lenOf(s)===r.len)).sort((a,b) => (b.ts||0)-(a.ts||0)); return {own: r.len ? l.find(s => norm(s.customer)===c) : null, any: l[0]}; };
+const bkPrice = r => { if (r.rate !== "" && !r.auto) return; const p = bkPast(r).own; r.rate = p ? p.rate : ""; r.auto = !!p; };
+const bkRowNote = r => { const it = itemById(r.id), as = it && soldAsFor(it, bk.cust), p = bkPast(r); return num(leftOf(r.id)) + ' in stock' + (lenLine(r.id) ? ' ('+lenLine(r.id)+')' : '') + (as ? ' · billed as <b>'+esc(as.name)+'</b>' : '') + (r.auto ? ' · last price to this customer' : !p.own && p.any ? ' · last sold at '+esc(money(p.any.rate))+' to '+esc(p.any.customer) : ''); };
+const bkFinal = () => {
+  bk.rows.forEach(bkPrice);
+  $("#bkFin").innerHTML = bk.rows.map(r => { const i = itemById(r.id); return '<li data-bkr="'+r.k+'" style="display:block"><b>'+esc(i ? i.name : r.id)+'</b><div class="meta" data-n>'+bkRowNote(r)+'</div>'
+    + '<div class="bkg"><div><label for="bq'+r.k+'">Pieces</label><input id="bq'+r.k+'" type="number" min="1" step="1" inputmode="numeric" data-bkq="'+r.k+'" value="'+esc(r.qty)+'"></div><div>'+lenHtml("bl"+r.k, r.len, false)+'</div><div><label for="br'+r.k+'">Price (₹)</label><input id="br'+r.k+'" type="number" min="0" step="0.01" inputmode="decimal" data-bkp="'+r.k+'" value="'+esc(r.rate)+'"></div></div>'
+    + '<div class="row" style="margin-top:6px"><button type="button" class="ghost" data-bks="'+r.k+'" '+smallBtn+'>+ Same item, other length</button><button type="button" class="ghost" data-bkx="'+r.k+'" '+smallBtn+'>Remove</button></div><div data-e></div></li>'; }).join("");
+  bkTotals();
+};
+const bkRowEl = k => $('#bkFin [data-bkr="'+k+'"]');
+/* everything wrong is marked on its own row */
+const bkCheck = () => {
+  const by = {}, byL = {}; bk.rows.forEach(r => { by[r.id] = (by[r.id]||0) + bkQty(r); const k = r.id+"|"+r.len; byL[k] = (byL[k]||0) + bkQty(r); });
+  let bad = 0, first = null;
+  bk.rows.forEach(r => {
+    const it = itemById(r.id), e = !it ? "This item was deleted. Remove it." : !bkQty(r) ? "Enter the pieces." : !r.len ? "Choose the length." : r.rate === "" || !(Number(r.rate) >= 0) ? "Enter the price."
+      : by[r.id] > leftOf(r.id) ? "Only " + num(Math.max(0,leftOf(r.id))) + " in stock." : byL[r.id+"|"+r.len] > availOf(r.id, r.len) ? "Only " + num(availOf(r.id, r.len)) + " of " + r.len + " in stock." : "";
+    const el = bkRowEl(r.k); if (e) { bad++; first = first || el; msg(el.querySelector("[data-e]"), e, false); } else el.querySelector("[data-e]").innerHTML = "";
+  });
+  return {bad, first};
+};
+$("#bkGo").addEventListener("click", () => { if (!allReady()) return msg($("#scanMsg"), "Still loading. Try again in a moment.", false); bkShow(true); bkTop(); });
+$("#bkBack").addEventListener("click", () => { bkShow(false); });
+$("#bkForm").addEventListener("submit", e => {
+  e.preventDefault(); const c = custFix($("#bkCust").value); if (!c) return msg($("#bkMsg"), "Enter who it is sold to.", false);
+  if (norm(c) !== norm(bk.cust)) bk.rows.forEach(r => { if (r.auto) { r.rate = ""; r.auto = false; } });
+  Object.assign(bk, {cust:c, firm:$("#bkFirm").value, date:$("#bkDate").value, bill:$("#bkBill").value.trim()}); bkShow(true, 2); bkTop();
+});
+$("#bkScan").addEventListener("click", () => { bkSeen = new Map(); bkLast = null; bkCam(); bkBeep(true); openCam(); });
+suggest($("#bkFind"), itemSrc, o => { bkAdd(o.id); $("#bkFind").value = ""; });
+const bkFindGo = () => { const v = $("#bkFind").value.trim(); if (v) { bkCode(v); $("#bkFind").value = ""; const s = document.querySelector("#bkFind + .sugg"); if (s) s.hidden = true; } };
+$("#bkFindGo").addEventListener("click", bkFindGo);
+$("#bkFind").addEventListener("keydown", e => { if (e.key==="Enter" && !document.querySelector("#bkFind + .sugg:not([hidden]) li[aria-selected=true]")) { e.preventDefault(); bkFindGo(); } });
+$("#bkFile").addEventListener("change", e => readPhoto(e, $("#bkScanMsg"), bkCode));
+$("#bkEdit").addEventListener("click", () => { bkShow(true, 1); bkTop(); });
+$("#bkNext").addEventListener("click", () => { bkShow(true, 3); bkTop(); });
+$("#bkMore").addEventListener("click", () => { bkShow(true, 2); bkTop(); });
+$("#bulk").addEventListener("input", e => {
+  const d = e.target.dataset; if (d.bkq) bkSetQty(Number(d.bkq), e.target.value);
+  if (d.bkp) { const r = bk.rows.find(x => x.k === Number(d.bkp)); r.rate = e.target.value === "" ? "" : Number(e.target.value); r.auto = false; bkKeep(); bkTotals(); }
+});
+/* length of one row (its select, or the box for a typed length) */
+const bkLen = e => { const li = e.target.closest("[data-bkr]"); if (!li || !/^bl\d+O?$/.test(e.target.id)) return; const k = Number(li.dataset.bkr), r = bk.rows.find(x => x.k === k); lenSync("bl"+k); r.len = lenGet("bl"+k); bkPrice(r); $("#br"+k).value = r.rate; li.querySelector("[data-n]").innerHTML = bkRowNote(r); bkKeep(); bkTotals(); };
+$("#bkFin").addEventListener("change", bkLen);
+$("#bulk").addEventListener("click", e => {
+  const x = e.target.closest("[data-bkx]"), s = e.target.closest("[data-bks]");
+  if (x) { bk.rows = bk.rows.filter(r => r.k !== Number(x.dataset.bkx)); bkKeep(); if (!bk.rows.length) bkShow(true, 2); else if (bk.step === 3) { x.closest("li").remove(); bkTotals(); } else bkList(); }
+  if (s) { const i = bk.rows.findIndex(r => r.k === Number(s.dataset.bks)), r = bk.rows[i]; if (bk.rows.length >= BK_MAX) return; const n = {k: ++bk.n, id: r.id, qty:"", len:"", rate:"", typed:true}; bk.rows.splice(i+1, 0, n); bkKeep(); bkFinal(); $("#bq"+n.k).focus(); }
+});
+$("#bkLenGo").addEventListener("click", () => {
+  const l = lenGet("bkAllLen"); if (!l) return msg($("#bkAllMsg"), "Choose the length first.", false); let n = 0, skip = 0;
+  bk.rows.forEach(r => { if (r.len === l) return; if (availOf(r.id, l) > 0) { r.len = l; bkPrice(r); n++; } else skip++; });
+  bkFinal(); bkKeep(); msg($("#bkAllMsg"), l + " set on " + bkSay(n) + "." + (skip ? " " + bkSay(skip) + " left as before: no " + l + " in stock." : ""), !skip);
+});
+const bkAllRate = all => {
+  const v = $("#bkAllRate").value; if (v === "" || !(Number(v) >= 0)) return msg($("#bkAllMsg"), "Type the price first.", false); let n = 0;
+  bk.rows.forEach(r => { if (all || r.rate === "") { r.rate = Number(v); r.auto = false; n++; } }); bkFinal(); bkKeep(); msg($("#bkAllMsg"), money(v) + " set on " + bkSay(n) + ".", true);
+};
+$("#bkRateEmpty").addEventListener("click", () => bkAllRate(false)); $("#bkRateAll").addEventListener("click", () => bkAllRate(true));
+$("#bkDrop").addEventListener("click", e => { const b = e.currentTarget; if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Tap again to throw away this list"; setTimeout(() => { delete b.dataset.armed; b.textContent = "Cancel this bulk sale"; }, 4000); return; } delete b.dataset.armed; b.textContent = "Cancel this bulk sale"; bk = null; bkKeep(); bkShow(false); });
+$("#bkSave").addEventListener("click", async () => {
+  if (!db || bkBusy || !bk) return; const {bad, first} = bkCheck();
+  if (bad) { msg($("#bkMsg"), bkSay(bad) + (bad===1 ? " needs" : " need") + " correcting. Nothing is saved yet.", false); first.scrollIntoView({block:"center"}); return; }
+  bkBusy = true; $("#bkSave").disabled = true; $("#bkSave").textContent = "Saving…";
+  const ts = Date.now(), bulk = "k" + ts + Math.random().toString(36).slice(2,6), b = db.batch(), done = {cust:bk.cust, v:bkVar(), p:bkPcs(), a:bk.rows.reduce((a,r) => a + bkQty(r)*Number(r.rate), 0)};
+  bk.save = bulk; bkKeep();
+  bk.rows.forEach((r,i) => { const it = itemById(r.id), as = soldAsFor(it, bk.cust), id = "s" + (ts+i) + Math.random().toString(36).slice(2,6);
+    b.set(db.doc("sales/"+id), {id, kind:"sale", bulk, itemId:it.id, item:it.name, soldAs: as ? as.name : "", len:r.len, buyRate: Math.round(avgLen(it.id, r.len)*100)/100, qty:bkQty(r), rate:Number(r.rate), ret:false, customer:bk.cust, date:bk.date, bill:bk.bill, firm:bk.firm, ts:ts+i}); });
+  try {
+    /* with no internet the entries are already kept on this phone and go up later, so don't wait for ever */
+    const how = await Promise.race([b.commit().then(() => "ok"), new Promise(r => setTimeout(() => r("wait"), 12000))]);
+    try { localStorage.setItem("mf.firm", bk.firm); } catch {}
+    bk = null; bkKeep(); bkShow(false);
+    msg($("#scanMsg"), "Bulk sale saved: " + bkSay(done.v) + ", " + num(done.p) + " pcs to " + done.cust + " (" + money(done.a) + ")." + (how === "wait" ? " The internet is slow or off. It is kept on this phone and will go up by itself, so don't enter it again. Keep the page open until the internet is back." : ""), true);
+    $("#scanMsg").scrollIntoView({block:"center"});
+  } catch(err) { delete bk.save; bkKeep(); msg($("#bkMsg"), "Not saved. Your list is safe. Check the connection and tap Save again.", false); $("#bkMsg").scrollIntoView({block:"center"}); }
+  bkBusy = false; $("#bkSave").disabled = false; $("#bkSave").textContent = "Save all";
+});
+$("#cbQty").addEventListener("input", e => { if (bk && bkLast) { bkSetQty(bkLast, e.target.value); bkList(); $("#camMsg").textContent = "Count changed. Scan the next item."; $("#cbTot").textContent = bkSay(bkVar()) + ", " + num(bkPcs()) + " pcs in this sale"; } });
+$("#cbQty").addEventListener("focus", e => e.target.select());
+$("#cbQty").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } });
+suggest($("#bkCust"), () => uniqNames([...PARTIES, ...sales.map(s=>s.customer)]).map(c => ({label:c})));
+/* customer names: use the saved spelling, and point out a name that is only a letter or two different */
+const custNames = () => uniqNames([...PARTIES, ...sales.map(s=>s.customer)]);
+const custFix = v => { const t = String(v||"").trim().replace(/\s+/g," "), k = wKey(t); return (k && custNames().find(c => wKey(c)===k)) || t; };
+const custHint = v => { const k = wKey(v); if (!k) return ""; const all = custNames(); if (all.some(c => wKey(c)===k)) return ""; const like = all.find(c => near(wKey(c), k)); return "New customer name." + (like ? " Is it the same as " + like + "? If yes, pick that name." : " Check the spelling."); };
+["input","change"].forEach(ev => $("#bkCust").addEventListener(ev, () => $("#bkCustHint").textContent = custHint($("#bkCust").value)));
+/* correct customer, firm, date and bill of a saved bulk sale: every entry in one go. Pieces, lengths and prices stay */
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-bked]"); if (!b || !db) return; const id = b.dataset.bked, s = sales.filter(x => x.bulk===id).sort((a,b)=>(a.ts||0)-(b.ts||0))[0]; if (!s) return;
+  const from = b.closest("[data-bkli]").parentElement.id; renderToday(true); const li = $("#"+from+' [data-bkli="'+id+'"]');
+  li.innerHTML = '<form class="grid" data-bkform><div class="full"><b>Edit bulk sale</b> <span class="meta">Changes all '+num(sales.filter(x => x.bulk===id).length)+' entries</span></div>'
+    + '<div class="full"><label for="beC">Sold to (customer)</label><input id="beC" autocomplete="off" required value="'+esc(s.customer)+'"><div class="meta" id="beH" style="margin-top:4px"></div></div>'
+    + '<div><label for="beF">Firm</label><select id="beF"><option value="MF">MF Dhothis</option><option value="MANJU"'+(s.firm==="MANJU"?' selected':'')+'>Manju Fabrics</option></select></div><div><label for="beD">Date</label><input id="beD" type="date" required value="'+esc(s.date)+'"></div>'
+    + '<div class="full"><label for="beB">Bill no. (optional)</label><input id="beB" autocomplete="off" value="'+esc(s.bill||"")+'"></div>'
+    + '<div class="full row"><button type="submit">Save changes</button><button type="button" class="ghost" id="beX">Cancel</button></div><div class="full" id="beM"></div></form>';
+  suggest($("#beC"), () => custNames().filter(c => norm(c)!==norm(s.customer)).map(c => ({label:c})));
+  ["input","change"].forEach(ev => $("#beC").addEventListener(ev, () => $("#beH").textContent = norm($("#beC").value)===norm(s.customer) ? "" : custHint($("#beC").value)));
+  $("#beX").addEventListener("click", () => renderToday(true));
+  li.querySelector("form").addEventListener("submit", async ev => {
+    ev.preventDefault(); const c = $("#beC").value.trim() === s.customer ? s.customer : custFix($("#beC").value), g = sales.filter(x => x.bulk===id); if (!c) return msg($("#beM"), "Enter the customer.", false);
+    const up = {customer:c, firm:$("#beF").value, date:$("#beD").value, bill:$("#beB").value.trim()}, x = db.batch(), sb = li.querySelector("button[type=submit]"); sb.disabled = true;
+    g.forEach(r => { const it = itemById(r.itemId), as = it && soldAsFor(it, c); x.update(db.doc("sales/"+r.id), {...up, soldAs: as ? as.name : ""}); });
+    try { await x.commit(); renderToday(true); msg($("#scanMsg"), "Bulk sale corrected: " + num(g.length) + (g.length===1 ? " entry" : " entries") + " now to " + c + "." + (norm(c)!==norm(s.customer) ? " Prices are not changed. Check them if " + c + " has a different rate." : ""), true); $("#scanMsg").scrollIntoView({block:"center"}); }
+    catch(err) { sb.disabled = false; msg($("#beM"), "Not saved. Check your connection and try again.", false); }
+  });
+});
+/* today's list shows a bulk sale as one line; Delete all needs a second tap */
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-delbulk]"); if (!b || !db) return; const l = sales.filter(s => s.bulk === b.dataset.delbulk);
+  if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Tap again to delete " + l.length; b.className = "red"; return; }
+  b.disabled = true; try { const x = db.batch(); l.forEach(s => x.delete(db.doc("sales/"+s.id))); await x.commit(); } catch(err) { b.disabled = false; b.textContent = "Failed"; }
+});
+bkBtn();
+
 /* live camera scanner: BarcodeDetector where the phone has it, jsQR otherwise */
 let stream = null, scanning = false;
-const stopCam = () => { scanning = false; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; $("#cam").hidden = true; };
+const stopCam = () => { scanning = false; $("#camBulk").hidden = true; $("#cam").classList.remove("bk"); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; $("#cam").hidden = true; };
 const gotCode = text => {
+  if (bkOpen) { bkGot(text); return false; } /* bulk sale: keep the camera open */
   if (!isOurCode(text)) { $("#camMsg").textContent = "That QR isn't one of our item labels. Try another."; return false; }
   if (navigator.vibrate) navigator.vibrate(80);
   stopCam(); openFromCode(text); return true;
 };
-$("#scanBtn").addEventListener("click", async () => {
+const openCam = async () => {
+  $("#cam").classList.toggle("bk", bkOpen); $("#camClose").textContent = bkOpen ? "Done scanning" : "Close";
   $("#camMsg").textContent = "Point the camera at a QR label."; $("#cam").hidden = false;
   try { stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: "environment"}, width: {ideal: 1280}, height: {ideal: 720}}, audio: false}); }
-  catch (err) { stopCam(); msg($("#scanMsg"), "The camera didn't open. Allow camera access for this website in your browser settings, or use \u201cTake a photo instead\u201d.", false); return; }
+  catch (err) { stopCam(); msg($(bkOpen ? "#bkScanMsg" : "#scanMsg"), "The camera didn't open. Allow camera access for this website in your browser settings, or use \u201cTake a photo instead\u201d.", false); return; }
   const v = $("#camVideo"); v.srcObject = stream; await v.play().catch(() => {});
   const det = "BarcodeDetector" in window ? new BarcodeDetector({formats: ["qr_code"]}) : null;
   const cv = document.createElement("canvas"), cx = cv.getContext("2d", {willReadFrequently: true});
@@ -1603,7 +1910,8 @@ $("#scanBtn").addEventListener("click", async () => {
     setTimeout(tick, 120);
   };
   tick();
-});
+};
+$("#scanBtn").addEventListener("click", openCam);
 $("#camClose").addEventListener("click", stopCam);
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#cam").hidden) stopCam(); });
 
