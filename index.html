@@ -272,7 +272,7 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 <div><label for="bBill">Bill no. (optional)</label><input id="bBill" autocomplete="off"></div>
 <div><label for="bLabels">QR labels to print (same as quantity)</label><input id="bLabels" type="number" min="0" max="2004" step="1" value="" inputmode="numeric" required></div>
 <div><label for="bRack">Rack (optional)</label><input id="bRack" autocomplete="off"></div>
-<div><label for="bLoom">Loom</label><select id="bLoom"><option value="">From name (HL / PL)</option><option value="HL">Handloom</option><option value="PL">Powerloom</option></select></div>
+<div><label for="bLoom">Loom</label><select id="bLoom"><option value="">Choose handloom or powerloom</option><option value="HL">Handloom</option><option value="PL">Powerloom</option></select></div>
 <div><label for="bFab">Fabric</label><select id="bFab"></select></div>
 <div class="full meta" id="bSmpNote" hidden>A sample we received is only noted. It is not added to stock and not counted as a purchase. If the supplier charged for it, enter the cost; it is shown as sample cost in the report and Excel.</div>
 <div class="full"><button type="submit" id="bSave" style="width:100%">Save purchase</button></div>
@@ -893,7 +893,7 @@ const renderBuys = force => {
 };
 /* correct an item's name everywhere; its number and QR stay the same */
 const renameItem = async (it, name) => {
-  const ops = [b => b.update(db.doc("items/"+it.id), {name})];
+  const had = loomOf(it), ops = [b => b.update(db.doc("items/"+it.id), had && !(itemById(it.id)||it).loom && !loomFromName(name) ? {name, loom: had} : {name})];
   buys.filter(x => x.itemId===it.id).forEach(x => ops.push(b => b.update(db.doc("buys/"+x.id), {item: name})));
   sales.filter(x => x.itemId===it.id).forEach(x => ops.push(b => b.update(db.doc("sales/"+x.id), {item: name})));
   defects.filter(x => x.itemId===it.id).forEach(x => ops.push(b => b.update(db.doc("sales/"+x.id), {item: name})));
@@ -984,12 +984,14 @@ const buyHint = () => {
   const fx = fixName($("#bItem").value), it = itemByName(fx) || itemByAlias($("#bItem").value);
   $("#bHint").textContent = !$("#bItem").value.trim() ? "" : it ? "Existing item " + it.name + " (No. " + no(it.id) + "), " + leftOf(it.id) + " in stock. Same QR as before." : "New item, will be saved as " + fx + ". It will get its own QR code.";
   if (it && it.rack && !$("#bRack").value) $("#bRack").placeholder = it.rack;
-  if (it) { $("#bLoom").value = it.loom || ""; $("#bFab").value = it.fabric || ""; }
+  if (it) { if (!$("#bLoom").dataset.typed) $("#bLoom").value = it.loom || ""; $("#bFab").value = it.fabric || ""; }
   else if ($("#bItem").value.trim() && !$("#bFab").dataset.typed) { $("#bFab").value = fabricGuess(fx); }
   if (!$("#bLen").dataset.typed) lenSet("bLen", it && buys.some(b => b.itemId===it.id) ? onlyLen(it.id, true) : (it && it.len) || LEN0);
-  const l = loomFromName(fx); $("#bLoom").options[0].textContent = l ? "From name: " + LOOM[l] : "From name (HL / PL)";
+  const l = loomFromName(fx); $("#bLoom").options[0].textContent = l ? "From name: " + LOOM[l] : "Choose handloom or powerloom";
 };
 $("#bFab").addEventListener("change", () => $("#bFab").dataset.typed = "1");
+$("#bLoom").addEventListener("change", () => $("#bLoom").dataset.typed = "1");
+$("#bItem").addEventListener("change", () => { delete $("#bLoom").dataset.typed; $("#bLoom").value = ""; buyHint(); });
 ["#bLen","#bLenO"].forEach(x => $(x).addEventListener("input", () => $("#bLen").dataset.typed = "1"));
 $("#bItem").addEventListener("input", buyHint);
 let bMode = "buy";
@@ -1013,6 +1015,8 @@ $("#buyForm").addEventListener("submit", async e => {
   e.preventDefault(); if (!db) return;
   if (!allReady()) return msg($("#buyMsg"), "Still loading. Try again in a moment.", false);
   const len = lenGet("bLen"); if (!len) return msg($("#buyMsg"), "Choose the length.", false);
+  /* every item must be handloom or powerloom, so the HL and PL counts add up to the stock (owner, 25 Dec 2026) */
+  if (!$("#bLoom").value && !loomFromName(fixName($("#bItem").value))) { msg($("#buyMsg"), "Choose Handloom or Powerloom. It can't be saved without it.", false); $("#bLoom").focus(); return; }
   const sup = supName($("#bSup").value); if (!sup) return msg($("#buyMsg"), sup === null ? "No weaver has that code. Type the weaver's name." : "Enter the weaver or supplier.", false);
   const btn = e.submitter; if (btn) btn.disabled = true;
   try {
@@ -1038,7 +1042,7 @@ $("#buyForm").addEventListener("submit", async e => {
     msg($("#buyMsg"), (sm ? "Sample noted: " + bq + " × " + it.name + " " + len + " from " + sup + ". " : "") + (isNew ? "New item saved as No. " + no(it.id) + "." + (labels > 0 ? " Download its QR labels below." : "") : sm ? "Not added to stock or purchases." : "Added to " + it.name + " (" + len + "). Stock updated.") + (code ? " " + sup + (hadCode ? " is " : " got the new code ") + code + "." : ""), true);
     if (labels > 0) { $("#itemDetail").innerHTML = ""; $("#itemDetail").hidden = true; $("#labelCard").innerHTML = labelHtml(it, labels, len, lotCode(code, bDay)); $("#labelCard").hidden = false; bindPdf(it, bid); $("#labelCard").scrollIntoView({block:"start",behavior:"smooth"}); }
     else $("#labelCard").hidden = true;
-    ["#bItem","#bQty","#bRate","#bBill","#bRack","#bLoom","#bFab"].forEach(s=>$(s).value=""); lenSet("bLen", LEN0); delete $("#bLen").dataset.typed; delete $("#bFab").dataset.typed; delete $("#bLabels").dataset.typed; $("#bLabels").value = ""; $("#bHint").textContent = "";
+    ["#bItem","#bQty","#bRate","#bBill","#bRack","#bLoom","#bFab"].forEach(s=>$(s).value=""); lenSet("bLen", LEN0); delete $("#bLen").dataset.typed; delete $("#bFab").dataset.typed; delete $("#bLoom").dataset.typed; delete $("#bLabels").dataset.typed; $("#bLabels").value = ""; $("#bHint").textContent = "";
   } catch(err) { msg($("#buyMsg"), "Not saved. Check your connection and try again.", false); }
   if (btn) btn.disabled = false;
 });
@@ -1055,7 +1059,7 @@ const renderStock = () => {
   $("#stockSum").innerHTML = '<div><b>'+num(live.reduce((a,i)=>a+i.left,0))+'</b><span>pieces in stock</span></div><div><b>'+money(live.reduce((a,i)=>a+i.val,0))+'</b><span>stock value at cost</span></div><div><b>'+num(live.length)+'</b><span>items in stock</span></div>'
     + '<div><b>'+num(soldAll)+'</b><span>pieces sold</span></div><div><b>'+money(amtAll)+'</b><span>sales amount</span></div>'
     + '<div class="tap'+(lowN?' warn':'')+'" data-show="low" role="button" tabindex="0"><b>'+num(lowN)+'</b><span>low stock items'+(items.some(minOf)?'':' (set a minimum on an item)')+'</span></div>'
-    + '<div><b style="font-size:20px">HL '+num(hl)+'<br>PL '+num(pl)+'</b><span>pieces by loom'+(live.length && hl+pl < live.reduce((a,i)=>a+i.left,0) ? ' · '+num(live.reduce((a,i)=>a+i.left,0)-hl-pl)+' not marked' : '')+'</span></div>'
+    + '<div><b style="font-size:20px">HL '+num(hl)+'<br>PL '+num(pl)+'</b><span>pieces by loom'+(live.length && hl+pl < live.reduce((a,i)=>a+i.left,0) ? ' · <button type="button" class="ghost" data-nomark style="min-height:34px;padding:4px 10px;font-size:13px;margin-top:6px;border-color:var(--claret);color:var(--claret)">'+num(live.reduce((a,i)=>a+i.left,0)-hl-pl)+' not marked: show</button>' : '')+'</span></div>'
     + '<div class="tap'+(deadL.length?' warn':'')+'" data-show="dead" role="button" tabindex="0"><b>'+num(deadL.length)+'</b><span>items not sold in 90 days · '+money(deadL.reduce((a,i)=>a+i.val,0))+'</span></div>'
     + '<div class="tap'+(defN?' warn':'')+'" data-show="def" role="button" tabindex="0"><b>'+num(defN)+'</b><span>defective pieces · '+money(defV)+'</span></div>';
   /* loom x fabric summary (pieces in stock and value at cost) */
@@ -1083,12 +1087,13 @@ $("#stockSum").addEventListener("click", e => { const t = e.target.closest("[dat
 $("#stockSum").addEventListener("keydown", e => { if ((e.key==="Enter"||e.key===" ") && e.target.closest("[data-show]")) { e.preventDefault(); e.target.click(); } });
 $("#q").addEventListener("input", renderStock); $("#showEmpty").addEventListener("change", renderStock);
 $("#stockList").addEventListener("click", e => { const li = e.target.closest("[data-item]"); if (li) openDetail(li.dataset.item); });
+$("#stockSum").addEventListener("click", e => { if (!e.target.closest("[data-nomark]")) return; $("#q").value = ""; ["#fFab","#fRack","#fShow"].forEach(s => $(s).value = ""); $("#fLoom").value = "-"; renderStock(); $("#stockCount").scrollIntoView({block:"center"}); });
 /* item details: loom, fabric, minimum stock and other selling names */
 const detailEdit = it => { const ln = loomFromName(it.name), fg = fabricGuess(it.name, it.id);
   return '<div class="card" style="margin:16px 0 0"><h3 style="font-size:18px">Item details</h3><div class="grid" style="margin-top:10px">'
   + '<div class="full"><label for="eName">Item name</label><input id="eName" autocomplete="off" value="'+esc(it.name)+'"><div class="meta">Correcting the name keeps the same number and QR code.</div></div>'
   + '<div><label for="eRack">Rack</label><input id="eRack" autocomplete="off" value="'+esc(it.rack||"")+'"></div>'
-  + '<div><label for="eLoom">Loom</label><select id="eLoom"><option value="">'+(ln?'From name: '+LOOM[ln]:'Not marked')+'</option><option value="HL"'+(it.loom==="HL"?' selected':'')+'>Handloom</option><option value="PL"'+(it.loom==="PL"?' selected':'')+'>Powerloom</option></select></div>'
+  + '<div><label for="eLoom">Loom</label><select id="eLoom"><option value="">'+(ln?'From name: '+LOOM[ln]:'Choose handloom or powerloom')+'</option><option value="HL"'+(it.loom==="HL"?' selected':'')+'>Handloom</option><option value="PL"'+(it.loom==="PL"?' selected':'')+'>Powerloom</option></select></div>'
   + '<div><label for="eFab">Fabric'+(!it.fabric&&fg?' <span style="color:var(--claret)">(guessed, please check)</span>':'')+'</label><select id="eFab"><option value="">Not set'+(fg?' (looks like '+fg+')':'')+'</option>'+FABRICS.map(f=>'<option'+((it.fabric||fg)===f?' selected':'')+'>'+f+'</option>').join("")+'</select></div>'
   + '<div><label for="eMin">Low stock below (minimum)</label><input id="eMin" type="number" min="0" step="1" inputmode="numeric" value="'+esc(minOf(it)||"")+'" placeholder="No minimum"></div>'
   + '<div>'+lenHtml("eLen", it.len||LEN0, true)+'<div class="meta">Used for old entries saved without a length (4 mtr unless you change it).</div></div>'
@@ -1103,6 +1108,7 @@ const bindEdit = it => {
   $("#eSave").addEventListener("click", async () => {
     const nm = fixName($("#eName").value), cur = itemById(it.id) || it, ren = nm !== cur.name;
     if (!nm) return msg($("#eMsg"), "Enter the item name.", false);
+    if (!$("#eLoom").value && !loomFromName(nm)) { msg($("#eMsg"), "Choose Handloom or Powerloom. It can't be saved without it.", false); $("#eLoom").focus(); return; }
     const clash = ren && items.find(i => i.id !== it.id && (norm(i.name) === norm(nm) || aliasesOf(i).some(a => norm(a.name) === norm(nm))));
     if (clash) return msg($("#eMsg"), nm + " is already item No. " + no(clash.id) + ". Edit the purchase and change its item instead.", false);
     const up = {rack: $("#eRack").value.trim(), loom: $("#eLoom").value, fabric: $("#eFab").value, len: lenGet("eLen") || LEN0, minStock: Math.max(0, parseInt($("#eMin").value,10)||0)};
