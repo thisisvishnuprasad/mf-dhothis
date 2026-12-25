@@ -1667,7 +1667,9 @@ const period = () => {
   if (p==="custom") { const f = $("#rFrom").value || "0000-01-01", e = $("#rTo").value || "9999-12-31"; return [f, e, ($("#rFrom").value||"start") + " to " + ($("#rTo").value||"today")]; }
   return ["0000-01-01", "9999-12-31", "All time"];
 };
-const group = (rows, key) => { const m = new Map(); for (const s of rows) { const k = key(s); const g = m.get(k) || {k, n:0, pcs:0, amt:0, prof:0, rAmt:0}; const a = Number(s.qty||0)*Number(s.rate||0); if (kindOf(s)==="sale") { if (!s.bulk || !(g.bulks = g.bulks || new Set()).has(s.bulk)) { g.n++; if (s.bulk) g.bulks.add(s.bulk); } } else g.rAmt -= a; g.pcs += Number(s.qty||0); g.amt += a; g.prof += Number(s.qty||0)*(Number(s.rate||0)-Number(s.buyRate||0)); m.set(k, g); } return [...m.values()]; };
+/* one bill can have many items: same bill no, firm, customer and financial year = one bill. No bill no: a bulk sale is one, any other entry counts by itself */
+const billKey = s => { const b = norm(s.bill).replace(/\s/g,""), [y,m] = String(s.date||"").split("-").map(Number); return b ? "b|"+[b, s.firm==="MANJU"?"MANJU":"MF", norm(s.customer), m>=4?y:y-1].join("|") : s.bulk ? "k|"+s.bulk : "e|"+s.id; };
+const group = (rows, key) => { const m = new Map(); for (const s of rows) { const k = key(s); const g = m.get(k) || {k, n:0, pcs:0, amt:0, prof:0, rAmt:0}; const a = Number(s.qty||0)*Number(s.rate||0); if (kindOf(s)==="sale") { (g.bills = g.bills || new Set()).add(billKey(s)); g.n = g.bills.size; } else g.rAmt -= a; g.pcs += Number(s.qty||0); g.amt += a; g.prof += Number(s.qty||0)*(Number(s.rate||0)-Number(s.buyRate||0)); m.set(k, g); } return [...m.values()]; };
 const smpRows = () => { const m = new Map(); for (const s of sales.filter(isSmp)) { const k = norm(s.customer)+"|"+s.itemId+"|"+lenOf(s); const g = m.get(k) || {cust:s.customer, item:s.item, len:lenOf(s), pcs:0, cost:0}; g.pcs += Number(s.qty||0); g.cost += Number(s.qty||0)*Number(s.buyRate||0); m.set(k, g); } return [...m.values()].filter(g => g.pcs !== 0).sort((a,b)=>a.cust.localeCompare(b.cust)||a.item.localeCompare(b.item)); };
 const reportData = () => {
   const [f, t, label] = period();
