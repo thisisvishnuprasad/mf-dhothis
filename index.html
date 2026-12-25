@@ -601,6 +601,7 @@ const lowLevel = (it, left) => { const m = minOf(it); if (!m) return ""; return 
 const QUALS = ["Premium 1","Premium 2","Normal"], QUAL0 = "Normal", QUAL_OLD = "Premium 2";
 const qualOf = b => b.quality || (isBSmp(b) ? "" : QUAL_OLD);
 const qualTag = b => { const q = qualOf(b); return q ? '<span class="tag">'+esc(q)+'</span>' : ""; };
+const QUAL_SHORT = {"Premium 1":"P1", "Premium 2":"P2", "Normal":"N"}; /* as printed on the labels */
 const lastQual = id => { const l = buys.filter(b => b.itemId===id && !isBSmp(b)).sort((a,b)=>(b.ts||0)-(a.ts||0))[0]; return l ? qualOf(l) : QUAL0; };
 /* length: saved on every entry as len ("4 mtr"). Entries made before this box existed use the length set on the item, else 4 mtr (owner, 24 Dec 2026) */
 const LENS = ["4 mtr","2 mtr"], LEN0 = "4 mtr";
@@ -688,7 +689,7 @@ const getFmt = () => { let f = null; try { f = JSON.parse(localStorage.getItem("
 const setFmt = f => { try { localStorage.setItem("mfd-label", JSON.stringify(f)); } catch(e) {} };
 
 /* draw one label with its top-left corner at x,y (mm), size w x h */
-const drawLabel = (doc, it, q, x, y, w, h, len, lot) => {
+const drawLabel = (doc, it, q, x, y, w, h, len, lot, qual) => {
   const n = q.getModuleCount(), pad = Math.max(2, Math.min(w,h)*0.07), size = Math.min(h - pad*2, w*0.5), cell = size/n;
   doc.setFillColor(0,0,0);
   for (let r=0;r<n;r++) for (let c=0;c<n;c++) if (q.isDark(r,c)) doc.rect(x+pad+c*cell, y+(h-size)/2+r*cell, cell+0.02, cell+0.02, "F");
@@ -705,8 +706,8 @@ const drawLabel = (doc, it, q, x, y, w, h, len, lot) => {
   const l1 = "No. " + no(it.id) + (it.rack ? "  Rack " + it.rack : ""), z1 = fit(l1, 6.5*k, false);
   if (tw >= 18) { doc.text(l1, tx, y + h - pad - 3.2*k); fit("MF DHOTHIS", 5.8*k, false); doc.text("MF DHOTHIS", tx, y + h - pad); }
   else doc.text(l1, tx, y + h - pad);
-  /* HL / PL (handloom / powerloom) and the length in bold, in the space between the name and the number: on one line or two, whichever prints bigger */
-  const big = [loomOf(it), String(len||"").toUpperCase()].filter(Boolean);
+  /* HL / PL (handloom / powerloom) with the quality (P1, P2, N), and the length, in bold, in the space between the name and the number: on one line or two, whichever prints bigger */
+  const big = [[loomOf(it), QUAL_SHORT[qual]].filter(Boolean).join("  "), String(len||"").toUpperCase()].filter(Boolean);
   if (big.length) {
     const top = y + pad + lh*lines.length + 1, bot = y + h - pad - (tw >= 18 ? 3.2*k : 0) - 3.2*k, gap = bot - top;
     doc.setFont("helvetica","bold");
@@ -762,9 +763,9 @@ const labelPages = (copies, f, draw) => {
   }
   return doc;
 };
-const labelsPdf = async (it, copies, f, len, lot) => {
-  const q = qrFor(it.id), doc = labelPages(copies, f, (dc, i, x, y, w, h) => drawLabel(dc, it, q, x, y, w, h, len, lot));
-  await dl.save({filename: "QR labels " + String(it.name).replace(/[^\w .-]/g,"") + " " + String(len).replace(/[^\w .-]/g,"") + " " + (lot ? lot + " " : "") + (f.id==="a4" ? "A4" : f.w + "x" + f.h + "mm" + (f.rows ? " tall" : f.across===2 ? " 2up" : "")) + ".pdf", data: doc.output("blob")});
+const labelsPdf = async (it, copies, f, len, lot, qual) => {
+  const q = qrFor(it.id), doc = labelPages(copies, f, (dc, i, x, y, w, h) => drawLabel(dc, it, q, x, y, w, h, len, lot, qual));
+  await dl.save({filename: "QR labels " + String(it.name).replace(/[^\w .-]/g,"") + " " + String(len).replace(/[^\w .-]/g,"") + " " + (QUAL_SHORT[qual] ? QUAL_SHORT[qual] + " " : "") + (lot ? lot + " " : "") + (f.id==="a4" ? "A4" : f.w + "x" + f.h + "mm" + (f.rows ? " tall" : f.across===2 ? " 2up" : "")) + ".pdf", data: doc.output("blob")});
 };
 
 const fmtHtml = () => { const f = getFmt(); return '<div class="grid" style="margin-top:12px"><div class="full"><label for="fmt">Label size</label><select id="fmt">' + FORMATS.map(o => '<option value="'+o.id+'"'+(o.id===f.id?' selected':'')+'>'+esc(o.name)+'</option>').join("") + '</select></div>'
@@ -781,8 +782,14 @@ const lotHtml = (it, lot) => {
   const sel = lot !== undefined ? lot : m.size===1 && bs.every(b => codeOf(b.supplier)) ? [...m.keys()][0] : "";
   return '<div style="margin-top:12px"><label for="lbLot">Weaver code printed on the label</label><select id="lbLot"><option value="">No code</option>' + [...m].map(([v,t]) => '<option value="'+esc(v)+'"'+(v===sel?' selected':'')+'>'+esc(t)+'</option>').join("") + '</select>' + (m.size && !sel ? '<div class="meta">Choose the weaver who wove these pieces.</div>' : '') + '</div>';
 };
-const labelHtml = (it, copies, len, lot) => '<div class="qrbox">'+qrSvg(it.id)+'<div><div class="code">No. '+esc(no(it.id))+(it.rack?' · Rack '+esc(it.rack):'')+'</div><h3 style="font-size:22px;font-weight:800">'+esc(it.name)+'</h3><p class="meta">'+esc(num(leftOf(it.id)))+' pcs in stock · '+esc(num(labelsOf(it.id)))+' labels printed so far</p></div></div>'
+/* quality on the label: this purchase's, else the item's own if all its purchases have the same one */
+const qualHtml = (it, qual) => {
+  const have = [...new Set(buys.filter(b => b.itemId===it.id && !isBSmp(b)).map(qualOf))], sel = qual !== undefined ? qual : have.length===1 ? have[0] : "";
+  return '<div style="margin-top:12px"><label for="lbQual">Quality printed on the label</label><select id="lbQual"><option value="">Don\'t print</option>' + QUALS.map(x => '<option value="'+x+'"'+(x===sel?' selected':'')+'>'+QUAL_SHORT[x]+' ('+x+')</option>').join("") + '</select>' + (have.length > 1 && !sel ? '<div class="meta">This item was bought in more than one quality. Choose the one for these pieces.</div>' : '') + '</div>';
+};
+const labelHtml = (it, copies, len, lot, qual) => '<div class="qrbox">'+qrSvg(it.id)+'<div><div class="code">No. '+esc(no(it.id))+(it.rack?' · Rack '+esc(it.rack):'')+'</div><h3 style="font-size:22px;font-weight:800">'+esc(it.name)+'</h3><p class="meta">'+esc(num(leftOf(it.id)))+' pcs in stock · '+esc(num(labelsOf(it.id)))+' labels printed so far</p></div></div>'
   + '<div style="margin-top:12px">'+lenHtml("lbLen", len || onlyLen(it.id) || (Object.values(lensOf(it.id)).some(q => q > 0) ? "" : onlyLen(it.id, true) || LEN0), true).replace(">Length<", ">Length printed on the label<")+'</div>'
+  + qualHtml(it, qual)
   + lotHtml(it, lot)
   + fmtHtml()
   + '<div class="row" style="margin-top:12px"><div><label for="copies">Copies</label><input id="copies" type="number" min="1" max="2004" value="'+esc(labelCount(copies||1))+'" inputmode="numeric"></div><button id="pdfBtn">Download labels (PDF)</button></div><p class="meta" id="copiesNote" style="margin-top:6px"></p><div id="pdfMsg"></div>'
@@ -799,7 +806,7 @@ const bindPdf = (it, buyId) => {
   $("#pdfBtn").addEventListener("click", async () => {
     const f = readFmt(), n = wantCopies(f).out, len = lenGet("lbLen");
     if (!len) return msg($("#pdfMsg"), "Choose the length to print on the label.", false);
-    try { await labelsPdf(it, n, f, len, $("#lbLot").value); msg($("#pdfMsg"), n + (n===1 ? " label saved." : " labels saved."), true);
+    try { await labelsPdf(it, n, f, len, $("#lbLot").value, $("#lbQual").value); msg($("#pdfMsg"), n + (n===1 ? " label saved." : " labels saved."), true);
       if (buyId) await db.doc("buys/"+buyId).update({labels: n});
       else { const cur = itemById(it.id) || it; await db.doc("items/"+it.id).update({extraLabels: Number(cur.extraLabels||0) + n}); }
     } catch(e) { msg($("#pdfMsg"), "Couldn't save the labels: " + (e.message||e.code||e), false); }
@@ -1153,7 +1160,7 @@ $("#buyForm").addEventListener("submit", async e => {
     const sm = bMode === "sample", bq = parseInt($("#bQty").value,10);
     await db.doc("buys/"+bid).set({id: bid, kind: sm ? "sample" : "buy", itemId: it.id, item: it.name, len, quality: $("#bQual").value, supplier: sup, qty: bq, rate: sm ? (Number($("#bRate").value)||0) : Number($("#bRate").value), date: $("#bDate").value, bill: $("#bBill").value.trim(), labels, ts});
     msg($("#buyMsg"), (sm ? "Sample noted: " + bq + " × " + it.name + " " + len + " from " + sup + ". " : "") + (isNew ? "New item saved as No. " + no(it.id) + "." + (labels > 0 ? " Download its QR labels below." : "") : sm ? "Not added to stock or purchases." : "Added to " + it.name + " (" + len + "). Stock updated.") + (code ? " " + sup + (hadCode ? " is " : " got the new code ") + code + "." : ""), true);
-    if (labels > 0) { $("#itemDetail").innerHTML = ""; $("#itemDetail").hidden = true; $("#labelCard").innerHTML = labelHtml(it, labels, len, lotCode(code, bDay)); $("#labelCard").hidden = false; bindPdf(it, bid); $("#labelCard").scrollIntoView({block:"start",behavior:"smooth"}); }
+    if (labels > 0) { $("#itemDetail").innerHTML = ""; $("#itemDetail").hidden = true; $("#labelCard").innerHTML = labelHtml(it, labels, len, lotCode(code, bDay), $("#bQual").value); $("#labelCard").hidden = false; bindPdf(it, bid); $("#labelCard").scrollIntoView({block:"start",behavior:"smooth"}); }
     else $("#labelCard").hidden = true;
     ["#bItem","#bQty","#bRate","#bBill","#bRack","#bLoom","#bFab"].forEach(s=>$(s).value=""); lenSet("bLen", LEN0); $("#bQual").value = QUAL0; delete $("#bQual").dataset.typed; delete $("#bLen").dataset.typed; delete $("#bFab").dataset.typed; delete $("#bLoom").dataset.typed; delete $("#bLabels").dataset.typed; $("#bLabels").value = "";
     ["#bRate","#bRack"].forEach(s => delete $(s).dataset.auto); $("#bSup").dataset.auto = $("#bSup").dataset.base = $("#bSup").value; /* the supplier stays for the next item of the same bill, unless that item has its own */
