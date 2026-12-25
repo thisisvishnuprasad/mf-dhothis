@@ -18,8 +18,9 @@ Upload these files from the `website` folder to your `mf-dhothis` repository (**
 | --- | --- |
 | `collections.html` | the new collections app |
 | `collections-core.js` | its calculations (must sit next to it) |
-| `opening-2026-12-17.json` | starting balances from Tally (both firms) |
 | `index.html` | the stock app, now with a **Firm** choice on the sale screen (replaces the old one) |
+
+**Don't** upload the starting balances file (`MF Dhothis starting balances - private.json`) to GitHub. It holds customer names and dues, and this site is public. Keep it on the shop computer.
 
 **Don't** upload the `tally-sync` folder to GitHub. Once filled in, it holds your password.
 
@@ -43,9 +44,9 @@ Upload these files from the `website` folder to your `mf-dhothis` repository (**
 
 1. Open **https://thisisvishnuprasad.github.io/mf-dhothis/collections.html**.
 2. Sign in with the payments login.
-3. Go to **Settings** and press **Load starting balances**.
+3. Go to **Settings**, press **Load starting balances**, and choose the starting balances file on the computer.
 
-The total should be about **₹1,45,05,098** to collect: ₹1,17,86,475 for MF Dhothis and ₹27,18,624 for Manju Fabrics. Parties who have paid in advance appear separately, marked **Advance**.
+Check that the totals for MF Dhothis and Manju Fabrics match Tally at the end of 17 Dec 2026. Parties who have paid in advance appear separately, marked **Advance**.
 
 On a phone, use the browser menu's **Add to Home screen** so the app opens like an app.
 

@@ -187,7 +187,7 @@ nav .cnt{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;borde
  <div class="panel">
   <h2 class="sec">Starting balances</h2>
   <p class="muted" id="opInfo"></p>
-  <div class="acts"><button class="main" id="opLoad">Load starting balances</button></div>
+  <div class="acts"><button class="main" id="opLoad">Load starting balances</button><input type="file" id="opFile" accept=".json,application/json" hidden></div>
   <div id="opMsg" class="msg"></div>
  </div>
  <div class="panel" style="margin-top:16px">
@@ -413,16 +413,18 @@ $('#ignTable').addEventListener('click',async e=>{const b=e.target.closest('[dat
 /* ---------- settings ---------- */
 function renderSettings(){
  const op=[...S.bills.values()].filter(b=>b.kind==='opening');
- $('#opInfo').textContent=op.length?`Loaded: ${op.length} unpaid bills and advances, as they stood in Tally at the end of ${dmy(asOf())}. Bills after that come from the Tally sync; payments after that come from bank statements.`:'Not loaded yet. Press the button once to load each party\'s outstanding from Tally as at the end of 17 Dec 2026.';
+ $('#opInfo').textContent=op.length?`Loaded: ${op.length} unpaid bills and advances, as they stood in Tally at the end of ${dmy(asOf())}. Bills after that come from the Tally sync; payments after that come from bank statements.`:'Not loaded yet. Press the button once and choose the starting balances file on this computer (MF Dhothis starting balances - private.json). It holds each party\'s outstanding from Tally as at the end of 17 Dec 2026.';
  $('#opLoad').disabled=op.length>0;
  const sy=S.sync||{};
  $('#syncInfo').innerHTML=['MF','MANJU'].map(f=>{const s=sy[f],n=[...S.bills.values()].filter(b=>b.firm===f&&b.src==='tally').length;
   return `<div style="margin-top:6px"><b>${FIRM[f]}</b>: ${s?`last run ${new Date(s.at).toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}${s.error?` — <span class="old">${esc(s.error)}</span>`:''}`:'never run'} · ${n} bills and credit notes since ${dmy(asOf())}</div>`}).join('');
  $('#acTable tbody').innerHTML=accts().map(a=>{const l=lastStmt(a.id);return `<tr><td><b>${esc(a.label)}</b></td><td>${FIRM[a.firm]}</td><td>${l?dmy(l):'<span class="muted">none yet</span>'}</td><td>${l?'':`<button class="sm red" data-del="${esc(a.id)}">Remove</button>`}</td></tr>`}).join('');
 }
-$('#opLoad').addEventListener('click',async()=>{$('#opLoad').disabled=true;msg($('#opMsg'),'Loading…');
- try{const r=await fetch('opening-2026-12-17.json',{cache:'no-store'});if(!r.ok)throw new Error('opening-2026-12-17.json is missing from the website');
-  const o=await r.json(),rows=o.rows;
+/* the balances hold customer names and dues, so the file is chosen from the computer and never kept on the public website */
+$('#opLoad').addEventListener('click',()=>{$('#opFile').value='';$('#opFile').click()});
+$('#opFile').addEventListener('change',async()=>{const f=$('#opFile').files[0];if(!f)return;$('#opLoad').disabled=true;msg($('#opMsg'),'Loading…');
+ try{let o;try{o=JSON.parse(await f.text())}catch{throw new Error('this is not the starting balances file')}
+  const rows=o&&o.rows;if(!Array.isArray(rows)||!rows.length||!/^\d{4}-\d\d-\d\d$/.test(o.asOf||'')||!rows.every(x=>x&&FIRM[x.firm]&&x.party&&typeof x.amount==='number'))throw new Error('this is not the starting balances file');
   for(let i=0;i<rows.length;i+=400){const wb=fs.batch();rows.slice(i,i+400).forEach((x,j)=>wb.set(fs.collection(COL.bills).doc('op-'+String(i+j).padStart(4,'0')),{firm:x.firm,party:x.party,date:x.date,ref:x.ref,amount:x.amount,kind:'opening',src:'opening'}));await wb.commit()}
   await fs.collection(COL.settings).doc('main').set({asOf:o.asOf,accounts:accts()},{merge:true});
   if(o.lastPayments)await fs.collection(COL.settings).doc('lastpay').set(o.lastPayments);
