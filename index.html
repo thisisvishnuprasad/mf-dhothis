@@ -161,6 +161,8 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 #who button{min-height:36px;padding:4px 12px;font-size:14px}
 .photo{display:block;text-align:center;margin-top:8px;font-size:15px;color:var(--teal);font-weight:600;cursor:pointer;text-decoration:underline}
 .photo input{display:none}
+input[type=number]{-moz-appearance:textfield;appearance:textfield}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 select[data-len]:disabled{opacity:1;color:var(--ink);-webkit-text-fill-color:var(--ink);background:transparent;border-style:dashed;appearance:none;-webkit-appearance:none}
 #sellMain[hidden],#bulk[hidden],#camBulk[hidden]{display:none}
 .bkgo{display:flex;flex-direction:column;align-items:center;width:100%;margin-top:12px;min-height:64px}
@@ -385,6 +387,10 @@ select[data-len]:disabled{opacity:1;color:var(--ink);-webkit-text-fill-color:var
 </section>
 
 <section data-panel="report" hidden>
+<div class="card" id="pcBox" hidden style="margin-bottom:18px"><h3 style="font-size:20px">Prices changed by scrolling</h3>
+<p class="meta" id="pcSay"></p><ul class="list" id="pcList"></ul>
+<button type="button" id="pcGo" style="width:100%;margin-top:10px"></button></div>
+<div id="pcMsg"></div>
 <h2 class="big">Sales report</h2>
 <div class="row" style="margin-top:12px">
 <div><label for="rPer">Period</label><select id="rPer"><option value="today">Today</option><option value="week">Last 7 days</option><option value="month" selected>This month</option><option value="lastm">Last month</option><option value="year">This year (from 1 April)</option><option value="all">All time</option><option value="custom">Choose dates…</option></select></div>
@@ -466,6 +472,10 @@ const dl = {save: async ({filename, data}) => { const a = document.createElement
 const PARTIES = ["Retail Sales","Artika","Minister White","Pothys","Kalyan Silks","Kuthampully","Sethukrishna Stores","The Chennai Silks","Kasthuribhai Kadai","Space Tex","Family Wedding","Shobhika Wedding","Lulu Celebrate","N Tex","Uniwell Trading","Mubarak","New Mubarak","Yaksha","Reed Silks","G Sons","Charuthas","Aura Design","The White","Anjaly Mens","Aiyappas","Shri Balaji Tex","Century Fashion","Melange","Fashion Point","Kannur Lulu","Thalassery Lulu","Northend Lulu","Zeenath Dhothi","Zeenath Saree","KMT Silks","Prakash Silks","Eparo","Suryavasthralayam"];
 
 const $ = s => document.querySelector(s);
+/* Numbers change only by typing: scrolling with the mouse wheel leaves the box (the page still scrolls), and the up/down keys do nothing in it */
+const numBox = e => e && e.matches && e.matches("input[type=number]");
+document.addEventListener("wheel", () => { if (numBox(document.activeElement)) document.activeElement.blur(); }, {capture: true, passive: true});
+document.addEventListener("keydown", e => { if ((e.key === "ArrowUp" || e.key === "ArrowDown") && numBox(e.target)) e.preventDefault(); }, true);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today = () => { const d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
 const money = n => "₹" + Number(n||0).toLocaleString("en-IN",{maximumFractionDigits:2});
@@ -1678,7 +1688,42 @@ const tbl = (el, head, list, cols) => {
     + (list.length ? list.map(g => '<tr'+(cols==="cust"?' data-party="'+esc(g.k)+'" tabindex="0"':'')+'><td>'+esc(g.k)+(cols==="cust"?' <span class="meta">('+g.n+' bill'+(g.n!==1?'s':'')+')</span>':'')+'</td><td>'+num(g.pcs)+'</td><td>'+(g.rAmt?'−'+money(g.rAmt):'')+'</td><td>'+money(g.amt)+'</td></tr>').join("") : '<tr><td colspan="4" class="meta">No sales in this period.</td></tr>')
     + '</tbody>' + (list.length > 1 ? '<tfoot><tr><td>Total</td><td>'+num(tot.pcs)+'</td><td>'+(rt?'−'+money(rt):'')+'</td><td>'+money(tot.amt)+'</td></tr></tfoot>' : '');
 };
+/* prices the mouse wheel moved by a few paise (450 became 449.99): find them and take the price from the same item's other entries.
+   Ticked: another entry of the same item, length and party has the round price. Not ticked: only a guess, the owner decides. */
+const pcTick = {}; let pcBusy = false;
+const pcRound = c => c%100===0 ? 3 : c%50===0 ? 2 : c%5===0 ? 1 : 0;
+const priceCheck = () => {
+  const out = [], C = x => Math.round(Number(x.rate||0)*100);
+  const scan = (col, rows, who) => { const by = new Map();
+    rows.forEach(r => { if (C(r) > 0) by.has(r.itemId) ? by.get(r.itemId).push(r) : by.set(r.itemId, [r]); });
+    rows.forEach(r => { const c = C(r), rk = pcRound(c); if (c <= 0 || rk > 1) return;
+      const near = by.get(r.itemId).filter(x => x!==r && lenOf(x)===lenOf(r) && !!x.seconds===!!r.seconds && pcRound(C(x)) > rk && Math.abs(C(x)-c) <= 30)
+        .sort((a,b) => ((b.ts||0)<(r.ts||0)) - ((a.ts||0)<(r.ts||0)) || Math.abs((a.ts||0)-(r.ts||0)) - Math.abs((b.ts||0)-(r.ts||0)));
+      const mine = near.find(x => norm(x[who])===norm(r[who])), o = mine || near[0], g = Math.round(c/100)*100;
+      const to = o ? C(o) : Math.abs(g-c) <= 5 && g > 0 ? g : 0; if (!to) return;
+      out.push({key: col+"/"+r.id, r, who: r[who], to: to/100, sure: !!mine, why: mine ? "same party paid this on "+mine.date : o ? "price of "+o[who]+" on "+o.date+", check" : "no other entry to compare, check"}); }); };
+  scan("sales", sales.filter(s => ["sale","return"].includes(kindOf(s))), "customer");
+  scan("buys", buys.filter(b => !isBSmp(b)), "supplier");
+  return out.sort((a,b) => b.sure-a.sure || (b.r.ts||0)-(a.r.ts||0));
+};
+const pcOn = x => pcTick[x.key] ?? x.sure;
+const renderPc = () => {
+  if (pcBusy) return; const l = priceCheck(), n = l.filter(pcOn).length; $("#pcBox").hidden = !l.length; if (!l.length) return;
+  $("#pcSay").textContent = l.length + (l.length===1 ? " entry looks" : " entries look") + " wrong by a few paise. Ticked ones match an entry of the same party. Tick the others only if the new price is right.";
+  $("#pcList").innerHTML = l.map(x => '<li><label style="display:flex;gap:10px;align-items:flex-start;width:100%;margin:0"><input type="checkbox" style="width:22px;height:22px;flex:none" data-pc="'+esc(x.key)+'"'+(pcOn(x)?' checked':'')+'><span><b>'+esc(x.r.item)+'</b> '+esc(money(x.r.rate))+' → <b>'+esc(money(x.to))+'</b><span class="meta" style="display:block">'+(x.key.startsWith("buys")?'Purchase':kindOf(x.r)==="return"?'Return':'Sale')+' · '+esc(x.who)+' · '+esc(x.r.date)+' · '+esc(num(Math.abs(x.r.qty)))+' pcs<br>'+esc(x.why)+'</span></span></label></li>').join("");
+  $("#pcGo").disabled = !n; $("#pcGo").textContent = n ? "Correct " + n + (n===1 ? " price" : " prices") : "Tick the prices to correct";
+};
+$("#pcList").addEventListener("change", e => { const k = e.target.dataset.pc; if (k) { pcTick[k] = e.target.checked; renderPc(); } });
+$("#pcGo").addEventListener("click", async () => {
+  if (!db || pcBusy) return; const l = priceCheck().filter(pcOn); if (!l.length) return;
+  pcBusy = true; $("#pcGo").disabled = true; let n = 0;
+  try { for (let i=0;i<l.length;i+=400) { const b = db.batch(), part = l.slice(i,i+400); part.forEach(x => b.update(db.doc(x.key), {rate: x.to, rateWas: Number(x.r.rate)})); await b.commit(); n += part.length; }
+    msg($("#pcMsg"), n + (n===1 ? " price" : " prices") + " corrected.", true); }
+  catch(err) { msg($("#pcMsg"), (n ? n + " corrected, the rest not saved. " : "Not saved. ") + "Check your connection and try again.", false); }
+  pcBusy = false; renderPc();
+});
 const renderReport = () => {
+  renderPc();
   const r = reportData(), pcs = r.rows.reduce((a,s)=>a+Number(s.qty||0),0), amt = r.rows.reduce((a,s)=>a+Number(s.qty||0)*Number(s.rate||0),0);
   const rets = r.rows.filter(s => kindOf(s)==="return"), rAmt = -rets.reduce((a,s)=>a+Number(s.qty||0)*Number(s.rate||0),0), rPcs = -rets.reduce((a,s)=>a+Number(s.qty||0),0);
   const sGiven = r.smp.filter(s=>kindOf(s)==="sample").reduce((a,s)=>a+Number(s.qty||0),0);
