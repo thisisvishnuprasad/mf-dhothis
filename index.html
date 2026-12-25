@@ -176,7 +176,7 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 </style>
 
 <div class="wrap">
-<div id="who"><span id="whoName"></span><button class="ghost" id="outBtn" type="button">Sign out</button></div>
+<div id="who"><span id="whoName"></span><button class="ghost" id="devBtn" type="button">Devices</button><button class="ghost" id="outBtn" type="button">Sign out</button></div>
 <div id="visitWrap">
 <main class="vc" id="visit">
 <div class="kara"></div>
@@ -408,6 +408,15 @@ body:not(.out) #login,body:not(.out) #visitWrap,body.out:not(.staff) #login{disp
 <div class="scroll"><table class="rt" id="rSmpIn"></table></div>
 <button id="rXl" style="width:100%;margin-top:18px">Download this report (Excel)</button>
 <div id="rMsg"></div>
+</section>
+
+<section data-panel="devices" hidden>
+<h2 class="big">Logged-in devices</h2>
+<p class="meta">Phones and computers that use this stock app. A device is added when it opens the app with internet. The same phone shows again as new if its browser data is cleared or another browser is used.</p>
+<p id="devSum" style="font-weight:600;margin:12px 0 0"></p>
+<div id="devMsg"></div>
+<ul class="list" id="devList"></ul>
+<p class="meta" style="margin-top:14px">Lost phone, or someone left? Sign out alone doesn't stop a person who knows the password. Also remove their email in the Firestore rules.</p>
 </section>
 
 <section data-panel="excel" hidden>
@@ -1960,6 +1969,72 @@ $("#staffBtn").addEventListener("click", () => { document.body.classList.add("st
 const fromHash = () => { const h = location.hash.slice(1); if (/^item-\d+$/i.test(h) || DEF_CODE.test(h)) openFromCode(h); };
 window.addEventListener("hashchange", fromHash);
 
+/* logged-in devices. Each phone or computer keeps its own id and one record: kind "device" in the sales collection
+   (like weavers), so the Firestore rules need no change. A browser never tells the exact iPhone model or the owner. */
+let devices = [], devId = "", devMail = "", devReady = false, devAuth = null, devBusy = false;
+try { devId = localStorage.getItem("mf.device") || ""; if (!/^[a-z0-9]{10,}$/.test(devId)) { devId = Date.now().toString(36) + Math.random().toString(36).slice(2,10); localStorage.setItem("mf.device", devId); if (localStorage.getItem("mf.device") !== devId) devId = ""; } } catch { devId = ""; }
+const devFresh = v => { try { if (v === undefined) return localStorage.getItem("mf.fresh") === "1"; v ? localStorage.setItem("mf.fresh", "1") : localStorage.removeItem("mf.fresh"); } catch {} return false; };
+const devInfo = async () => {
+  const ua = navigator.userAgent, d = navigator.userAgentData; let hi = {};
+  try { if (d && d.getHighEntropyValues) hi = await d.getHighEntropyValues(["model","platformVersion"]); } catch {}
+  const ipad = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), m = re => (ua.match(re)||[])[1] || "", pv = String(hi.platformVersion||"").split(".")[0];
+  const os = ipad ? "iPad" : /iPhone/.test(ua) ? "iPhone" : /Android/.test(ua) ? "Android" + (pv && pv !== "0" ? " " + pv : m(/Android (\d+)/) && !/Android 10; K\)/.test(ua) ? " " + m(/Android (\d+)/) : "") : /Windows/.test(ua) ? "Windows" + (pv ? (Number(pv) >= 13 ? " 11" : Number(pv) > 0 ? " 10" : "") : "") : /CrOS/.test(ua) ? "Chromebook" : /Macintosh/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "Unknown";
+  const br = /EdgA?\/|EdgiOS/.test(ua) ? "Edge" : /SamsungBrowser/.test(ua) ? "Samsung Internet" : /OPR\/|OPT\//.test(ua) ? "Opera" : /Firefox|FxiOS/.test(ua) ? "Firefox" : /CriOS|Chrome/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "Browser";
+  /* older browsers put the model in their name line; newer Chrome writes just "K" there and gives it separately */
+  let md = String(hi.model||"").trim() || (/Android/.test(ua) ? m(/Android [\d.]+; (?:[a-z]{2}[-_][A-Za-z]{2}; )?([^;)]+?)(?: Build\/[^;)]*)?[;)]/).trim() : "");
+  if (/^(K|Mobile|Tablet|wv|rv:.*)$/i.test(md)) md = "";
+  const mk = /^SM-/i.test(md) ? "Samsung " : /^RMX/i.test(md) ? "realme " : /^Pixel/i.test(md) ? "Google " : "";
+  return {os, br, model: (mk + md).slice(0,60), type: /Android|iPhone/.test(os) ? "phone" : os === "iPad" ? "tablet" : "computer"};
+};
+/* runs after each login or page open; needs the server, so it waits for the internet */
+const devCheck = async () => {
+  if (!db || !devId || devBusy) return; devBusy = true; const me = db, ref = db.doc("sales/dev-" + devId);
+  try {
+    const s = await ref.get({source:"server"}), old = s.exists ? s.data() : null; if (db !== me) return;
+    if (old && old.out && !devFresh()) { devReady = true; return devOut(); }
+    const now = Date.now(), i = await devInfo(), base = {email: devMail, os: i.os, br: i.br, model: i.model, type: i.type, last: now, out:false, gone:0};
+    if (!old) await ref.set({id:"dev-"+devId, kind:"device", name:"", first:now, qty:0, rate:0, item:"", itemId:"", customer:"", date:"", ts:now, ...base});
+    else if (devFresh() || old.gone || now - Number(old.last||0) > 1800000 || ["email","os","br","model"].some(k => old[k] !== base[k])) await ref.update(base);
+    devFresh(false); devReady = true;
+  } catch(e) {} finally { devBusy = false; }
+};
+/* leave from this device: note the time, then sign out. Another device asked for it: also clear the stock copy kept in this browser */
+const devLeave = async () => { if (db && devId && devReady) await Promise.race([db.doc("sales/dev-"+devId).update({gone: Date.now(), out:false}).catch(() => {}), new Promise(r => setTimeout(r, 2500))]); devReady = false; };
+let devGoing = false;
+const devOut = async () => {
+  if (devGoing || !devAuth) return; devGoing = true; const fs = db; await devLeave();
+  let sent = false; try { if (fs.waitForPendingWrites) sent = await Promise.race([fs.waitForPendingWrites().then(() => true), new Promise(r => setTimeout(() => r(false), 10000))]); } catch {}
+  try { await devAuth.signOut(); } catch {}
+  msg($("#lMsg"), "This device was signed out from the Devices list. Sign in again if you are allowed to use it.", false);
+  if (sent) try { await fs.terminate(); await fs.clearPersistence(); setTimeout(() => location.reload(), 4000); } catch {}
+  devGoing = false;
+};
+const devWhen = t => t ? new Date(t).toLocaleString("en-IN", {day:"numeric", month:"short", year:"numeric", hour:"numeric", minute:"2-digit"}) : "–";
+const devTitle = v => v.name || v.model || (v.os === "iPhone" || v.os === "iPad" ? v.os : v.os + " " + v.type);
+const renderDevs = force => {
+  const me = devices.find(v => v.id === "dev-"+devId);
+  if (me && me.out && devReady && !devFresh()) { devOut(); return; }
+  const ul = $("#devList"); if (!force && ul.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return; /* don't wipe a name being typed */
+  const l = [...devices].sort((a,b) => (b === me) - (a === me) || (a.gone?1:0) - (b.gone?1:0) || (b.last||0) - (a.last||0)), on = l.filter(v => !v.gone).length;
+  $("#devSum").textContent = on + (on === 1 ? " device" : " devices") + " logged in";
+  ul.innerHTML = l.length ? l.map(v => { const mine = v === me, k = esc(v.id);
+    return '<li style="display:block"><b>'+esc(devTitle(v))+'</b>'+(mine ? '<span class="tag">This device</span>' : '')+(v.gone ? '<span class="tag low">Signed out</span>' : v.out ? '<span class="tag amber">Will sign out when it next opens</span>' : '')
+      + '<div class="meta">Model: <b>'+esc(v.model || (/^iP/.test(v.os) ? v.os + " (Apple doesn't show the exact model)" : v.type === "computer" ? "not shown by computers" : "not shown by this browser"))+'</b></div><div class="meta">'+esc(v.os)+' · '+esc(v.br)+' · '+esc(v.email)+'</div><div class="meta">First seen '+esc(devWhen(v.first))+' · last used '+esc(devWhen(v.last))+(v.gone ? ' · signed out '+esc(devWhen(v.gone)) : '')+'</div>'
+      + '<div class="row" style="margin-top:6px"><div><label for="n'+k+'">Name (e.g. Shop counter phone)</label><input id="n'+k+'" maxlength="40" autocomplete="off" value="'+esc(v.name||"")+'"></div><button type="button" class="ghost" data-devname="'+k+'">Save name</button>'
+      + (mine ? '' : v.gone ? '<button type="button" class="ghost" data-del="sales/'+k+'">Remove from list</button>' : v.out ? '<button type="button" class="ghost" data-devkeep="'+k+'">Cancel sign out</button>' : '<button type="button" class="red" data-devout="'+k+'">Sign out</button>')+'</div></li>'; }).join("") : '<li><span class="meta">No devices yet. Each one appears after it opens this updated app with internet.</span></li>';
+};
+$("#devBtn").addEventListener("click", () => { show("devices"); renderDevs(true); $("#devMsg").innerHTML = ""; });
+$("#devList").addEventListener("click", async e => {
+  const n = e.target.closest("[data-devname]"), o = e.target.closest("[data-devout]"), c = e.target.closest("[data-devkeep]"), b = n || o || c; if (!b || !db) return;
+  if (o && !o.dataset.armed) { o.dataset.armed = "1"; o.textContent = "Tap again to sign out"; return; }
+  const id = b.dataset.devname || b.dataset.devout || b.dataset.devkeep; b.disabled = true;
+  try { await db.doc("sales/"+id).update(n ? {name: document.getElementById("n"+id).value.trim()} : {out: !!o}); renderDevs(true);
+    msg($("#devMsg"), n ? "Name saved." : o ? "It will be signed out as soon as that device has the app open with internet." : "Sign out cancelled.", true); }
+  catch(err) { b.disabled = false; msg($("#devMsg"), "Not saved. Check your connection and try again.", false); }
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden && db) devCheck(); });
+window.addEventListener("online", () => { if (db) devCheck(); });
+
 /* data: Firebase (sign-in + Firestore). Settings are in firebase-config.js */
 const cfg = window.FIREBASE_CONFIG;
 if (!cfg || !cfg.apiKey || /PASTE/.test(cfg.apiKey)) {
@@ -1974,23 +2049,26 @@ if (!cfg || !cfg.apiKey || /PASTE/.test(cfg.apiKey)) {
   let unsubs = [];
   $("#login").addEventListener("submit", async e => {
     e.preventDefault(); const b = e.submitter; if (b) b.disabled = true;
+    devFresh(true);
     try { await auth.signInWithEmailAndPassword($("#lEmail").value.trim(), $("#lPass").value); $("#lPass").value = ""; $("#lMsg").innerHTML = ""; }
-    catch (err) { msg($("#lMsg"), /network/i.test(err.code||"") ? "No internet. Check the connection and try again." : "Wrong email or password.", false); }
+    catch (err) { devFresh(false); msg($("#lMsg"), /network/i.test(err.code||"") ? "No internet. Check the connection and try again." : "Wrong email or password.", false); }
     if (b) b.disabled = false;
   });
   $("#lNew").addEventListener("click", async () => {
     const em = $("#lEmail").value.trim(), pw = $("#lPass").value;
     if (!em || pw.length < 6) return msg($("#lMsg"), "Type your email and a password of at least 6 characters, then tap Create my login.", false);
     $("#lNew").disabled = true;
+    devFresh(true);
     try { await auth.createUserWithEmailAndPassword(em, pw); $("#lPass").value = ""; $("#lMsg").innerHTML = ""; }
-    catch (err) { const c = err.code || "";
+    catch (err) { devFresh(false); const c = err.code || "";
       msg($("#lMsg"), c === "auth/email-already-in-use" ? "This email already has a login. Tap Sign in instead." : c === "auth/invalid-email" ? "That email doesn't look right." : c === "auth/weak-password" ? "Choose a longer password (6 or more characters)." : c === "auth/operation-not-allowed" ? "Email sign-in isn't turned on in Firebase yet (Authentication > Sign-in method > Email/Password)." : /network/.test(c) ? "No internet. Check the connection and try again." : "Couldn't create the login: " + (err.message || c), false); }
     $("#lNew").disabled = false;
   });
-  $("#outBtn").addEventListener("click", () => auth.signOut());
+  devAuth = auth;
+  $("#outBtn").addEventListener("click", async () => { $("#outBtn").disabled = true; await devLeave(); await auth.signOut(); $("#outBtn").disabled = false; });
   auth.onAuthStateChanged(user => {
     unsubs.forEach(u => u()); unsubs = [];
-    if (!user) { document.body.classList.add("out"); document.body.classList.remove("staff"); db = null; return; }
+    if (!user) { document.body.classList.add("out"); document.body.classList.remove("staff"); db = null; devReady = false; devices = []; return; }
     document.body.classList.remove("out"); $("#whoName").textContent = "Signed in as " + (user.email || "staff");
     db = fs; ready.items = ready.buys = ready.sales = false; $("#status").textContent = "Loading…";
     const timer = setTimeout(() => { if (!allReady()) $("#status").textContent = "Still loading… check the internet connection."; }, 10000);
@@ -1998,7 +2076,8 @@ if (!cfg || !cfg.apiKey || /PASTE/.test(cfg.apiKey)) {
     const done = () => { if (allReady()) { clearTimeout(timer); $("#status").textContent = num(items.length) + " items · " + num(buys.length) + " purchases · " + num(sales.length) + " sales saved"; } };
     const sub = (name, set) => unsubs.push(fs.collection(name).onSnapshot(s => { set(conv(s)); ready[name] = true; done(); renderAll(); },
       err => { $("#status").textContent = err && err.code === "permission-denied" ? "This account isn't allowed to see the stock. Ask the owner to add your email in the Firestore rules." : "Couldn't load " + name + " (" + ((err && err.code) || "error") + ")."; }));
-    sub("items", v => items = v); sub("buys", v => buys = v); sub("sales", v => { sales = v.filter(x => x.kind !== "defect" && x.kind !== "weaver"); weavers = v.filter(x => x.kind === "weaver" && /^W\d+$/.test(x.code||"")); defects = v.filter(x => x.kind === "defect"); });
+    sub("items", v => items = v); sub("buys", v => buys = v); sub("sales", v => { sales = v.filter(x => x.kind !== "defect" && x.kind !== "weaver" && x.kind !== "device"); devices = v.filter(x => x.kind === "device"); renderDevs(); weavers = v.filter(x => x.kind === "weaver" && /^W\d+$/.test(x.code||"")); defects = v.filter(x => x.kind === "defect"); });
+    devMail = user.email || ""; devCheck();
     fromHash();
   });
 }
