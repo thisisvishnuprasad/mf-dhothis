@@ -1077,7 +1077,7 @@ document.addEventListener("click", e => {
           if (others || !cur) return msg(m, "There's no item called " + nm + ". To correct the spelling of " + r.item + " everywhere, open it in Stock and change Item name. If this is a different dhoti, delete this purchase and enter it again.", false);
           rename = nm;
         }
-      }
+      } else rename = reCase(cur, typed);
     }
     if (isSale && !r.defId) {
       const to = toItem(); if (!to) return msg(m, "There's no item called " + $("#"+f("i")).value.trim() + ". Pick it from the list, or add it in Purchase first.", false);
@@ -1133,9 +1133,11 @@ const buyFill = it => {
   autoFill("#bRack", it && it.rack);
   return last;
 };
+/* the item already exists but its bracket letters were typed differently (small / capital): the typed way wins, and the name is corrected everywhere (owner, 26 Dec 2026) */
+const reCase = (it, typed) => { const n = fixName(typed); return it && n !== it.name && norm(n) === norm(it.name) ? n : ""; };
 const buyHint = () => {
   const fx = fixName($("#bItem").value), it = itemByName(fx) || itemByAlias($("#bItem").value);
-  $("#bHint").textContent = !$("#bItem").value.trim() ? "" : it ? "Existing item " + it.name + " (No. " + no(it.id) + "), " + leftOf(it.id) + " in stock. Same QR as before." : "New item, will be saved as " + fx + ". It will get its own QR code.";
+  $("#bHint").textContent = !$("#bItem").value.trim() ? "" : it ? "Existing item " + it.name + " (No. " + no(it.id) + "), " + leftOf(it.id) + " in stock. Same QR as before." + (reCase(it, $("#bItem").value) ? " Its name will change to " + fx + " when you save." : "") : "New item, will be saved as " + fx + ". It will get its own QR code.";
   const last = buyFill(it); if (last) $("#bHint").textContent += " Details filled from the last purchase (" + String(last.date||"").split("-").reverse().join("-") + "). Check the weaver and rate.";
   if (it) { if (!$("#bLoom").dataset.typed) $("#bLoom").value = it.loom || ""; $("#bFab").value = it.fabric || ""; }
   else if ($("#bItem").value.trim() && !$("#bFab").dataset.typed) { $("#bFab").value = fabricGuess(fx); }
@@ -1191,6 +1193,7 @@ $("#buyForm").addEventListener("submit", async e => {
       if (loom !== (it.loom||"")) up.loom = loom;
       if (fabric && fabric !== (it.fabric||"")) up.fabric = fabric;
       if (Object.keys(up).length) { await db.doc("items/"+it.id).update(up); it = {...it, ...up}; }
+      const rc = reCase(it, $("#bItem").value); if (rc) { await renameItem(it, rc); it = {...it, name: rc}; }
     }
     const ts = Date.now(), bid = "b" + ts + Math.random().toString(36).slice(2,6), labels = parseInt($("#bLabels").value,10)||0;
     const sm = bMode === "sample", bq = parseInt($("#bQty").value,10);
