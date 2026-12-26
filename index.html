@@ -1119,8 +1119,9 @@ document.addEventListener("click", e => {
 });
 
 /* purchase */
-/* item names are saved in capitals, ending in DHOTHI if the name has no DHOTHI in it */
-const fixName = s => { let n = String(s||"").trim().replace(/\s+/g," ").toUpperCase(); if (n && !/DHOTH?I|DHODHI|DHOTHY/.test(n)) n += " DHOTHI"; return n; };
+/* item names are saved in capitals, ending in DHOTHI if the name has no DHOTHI in it.
+   Letters inside brackets ( ) stay exactly as typed, small or capital (owner, 26 Dec 2026). Matching still ignores case. */
+const fixName = s => { let n = String(s||"").trim().replace(/\s+/g," ").replace(/\([^)]*\)?|[^(]+/g, p => p[0] === "(" ? p : p.toUpperCase()); if (n && !/DHOTH?I|DHODHI|DHOTHY/i.test(n)) n += " DHOTHI"; return n; };
 /* choosing an item bought before fills the form from its last purchase (owner, 25 Dec 2026). Pieces, date and bill no. are never filled.
    Only an empty box, or one the app itself filled, is changed: what the person typed stays. */
 const autoFill = (s, v) => { const el = $(s), a = el.dataset.auto; if (el.value && el.value !== a) return; el.value = v || el.dataset.base || ""; el.dataset.auto = el.value; };
@@ -1248,7 +1249,7 @@ $("#stockSum").addEventListener("click", e => { if (!e.target.closest("[data-nom
 /* item details: loom, fabric, minimum stock and other selling names */
 const detailEdit = it => { const ln = loomFromName(it.name), fg = fabricGuess(it.name, it.id);
   return '<div class="card" style="margin:16px 0 0"><h3 style="font-size:18px">Item details</h3><div class="grid" style="margin-top:10px">'
-  + '<div class="full"><label for="eName">Item name</label><input id="eName" autocomplete="off" value="'+esc(it.name)+'"><div class="meta">Correcting the name keeps the same number and QR code.</div></div>'
+  + '<div class="full"><label for="eName">Item name</label><input id="eName" autocomplete="off" value="'+esc(it.name)+'"><div class="meta">Correcting the name keeps the same number and QR code. Letters inside brackets ( ) stay as you type them, small or capital.</div></div>'
   + '<div><label for="eRack">Rack</label><input id="eRack" autocomplete="off" value="'+esc(it.rack||"")+'"></div>'
   + '<div><label for="eLoom">Loom</label><select id="eLoom"><option value="">'+(ln?'From name: '+LOOM[ln]:'Choose handloom or powerloom')+'</option><option value="HL"'+(it.loom==="HL"?' selected':'')+'>Handloom</option><option value="PL"'+(it.loom==="PL"?' selected':'')+'>Powerloom</option></select></div>'
   + '<div><label for="eFab">Fabric'+(!it.fabric&&fg?' <span style="color:var(--claret)">(guessed, please check)</span>':'')+'</label><select id="eFab"><option value="">Not set'+(fg?' (looks like '+fg+')':'')+'</option>'+FABRICS.map(f=>'<option'+((it.fabric||fg)===f?' selected':'')+'>'+f+'</option>').join("")+'</select></div>'
