@@ -77,8 +77,11 @@ form input,form select{scroll-margin-top:150px}
 .lot .left{text-align:right;font-size:34px;font-weight:800;color:var(--teal);line-height:1}
 .lot .left small{display:block;font-size:12px;font-weight:600;color:var(--mute)}
 .meta{font-size:14px;color:var(--mute)}
-#relab{width:min(440px,calc(100vw - 32px));max-height:85vh;overflow:auto;box-sizing:border-box;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink)}
-#relab::backdrop{background:rgba(0,0,0,.5)}
+#labelCard:not([hidden]) + #waitBox{display:none}
+.past{display:block;width:100%;text-align:left;margin-top:6px;min-height:44px;padding:8px 12px;font-size:15px;font-weight:500}
+.past[aria-pressed=true]{border:2px solid var(--teal);font-weight:700}
+#relab,#askQty{width:min(440px,calc(100vw - 32px));max-height:85vh;overflow:auto;box-sizing:border-box;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink)}
+#relab::backdrop,#askQty::backdrop{background:rgba(0,0,0,.5)}
 .msg{padding:10px 12px;border-radius:10px;font-size:15px;margin-top:10px}
 .msg.ok{background:color-mix(in srgb,var(--teal) 18%,transparent)}
 .msg.bad{background:color-mix(in srgb,var(--claret) 18%,transparent)}
@@ -316,7 +319,7 @@ select[data-len]:disabled{opacity:1;color:var(--ink);-webkit-text-fill-color:var
 <div class="mode" style="grid-template-columns:1fr 1fr;margin-bottom:12px"><button type="button" id="bmBuy" aria-pressed="true">Purchase</button><button type="button" class="s" id="bmSmp" aria-pressed="false">Sample received</button></div>
 <p class="meta">Each item has one QR code that never changes. A new item gets its QR the first time you enter it. Buying an item again just adds to its stock under the same QR. The labels box copies the quantity, so 100 pieces gives exactly 100 labels. You can type a different count. All labels of an item carry the same QR, so when selling you scan one piece and type the count. For stock already in the shop, choose "Opening stock" as the supplier.</p>
 <form id="buyForm" class="grid card">
-<div class="full"><label for="bItem">Item (as in Tally)</label><input id="bItem" autocomplete="off" required><div class="meta" id="bHint" style="margin-top:4px"></div></div>
+<div class="full"><label for="bItem">Item (as in Tally)</label><input id="bItem" autocomplete="off" required><div class="meta" id="bHint" style="margin-top:4px"></div><div id="bPast"></div></div>
 <div class="full"><label for="bSup" id="bSupL">Weaver or supplier</label><input id="bSup" autocomplete="off" required><div class="meta" id="bSupHint" style="margin-top:4px"></div><button type="button" class="ghost" data-wvlist style="min-height:34px;padding:4px 10px;font-size:14px;margin-top:6px">See all weaver codes</button></div>
 <div><label for="bQty">Quantity</label><input id="bQty" type="number" min="1" step="1" inputmode="numeric" required></div>
 <div data-lenbox="bLen"></div>
@@ -327,12 +330,13 @@ select[data-len]:disabled{opacity:1;color:var(--ink);-webkit-text-fill-color:var
 <div><label for="bRack">Rack (optional)</label><input id="bRack" autocomplete="off"></div>
 <div><label for="bLoom">Loom</label><select id="bLoom"><option value="">Choose handloom or powerloom</option><option value="HL">Handloom</option><option value="PL">Powerloom</option></select></div>
 <div><label for="bFab">Fabric</label><select id="bFab"></select></div>
-<div><label for="bQual">Quality</label><select id="bQual"><option>Premium 1</option><option>Premium 2</option><option selected>Normal</option></select></div>
+<div><label for="bQual">Quality</label><select id="bQual"><option>Premium 1</option><option selected>Premium 2</option><option>Normal</option></select></div>
 <div class="full meta" id="bSmpNote" hidden>A sample we received is only noted. It is not added to stock and not counted as a purchase. If the supplier charged for it, enter the cost; it is shown as sample cost in the report and Excel.</div>
 <div class="full"><button type="submit" id="bSave" style="width:100%">Save purchase</button></div>
 </form>
 <div id="buyMsg"></div>
 <div class="card" id="labelCard" hidden></div>
+<div class="card" id="waitBox" hidden></div>
 <h3 style="font-size:20px;margin-top:24px">Recent purchases</h3>
 <p class="meta">Entered something wrong? Tap Edit to correct the item, quantity, rate, supplier or date.</p>
 <ul class="list" id="recentBuys"></ul>
@@ -340,6 +344,7 @@ select[data-len]:disabled{opacity:1;color:var(--ink);-webkit-text-fill-color:var
 
 <section data-panel="stock" hidden>
 <div class="sum" id="stockSum"></div>
+<details class="card" id="agCard" style="margin-top:0" hidden><summary style="cursor:pointer;font-weight:600">Buy again list <span id="agN"></span></summary><p class="meta">Dhotis at or below their minimum, or with less stock than was sold in the last 30 days.</p><ul class="list" id="agList"></ul><a id="agWa" target="_blank" rel="noopener" style="display:inline-block;margin-top:12px;font-weight:600">Send this list on WhatsApp</a></details>
 <details class="card" id="lfCard" style="margin-top:0"><summary style="cursor:pointer;font-weight:600">Stock by loom and fabric</summary><div class="scroll"><table class="rt" id="lfTbl"></table></div></details>
 <div><label for="q">Search item, other name, rack or number</label><input id="q" type="search" autocomplete="off"></div>
 <div class="grid" style="margin-top:10px">
@@ -457,6 +462,7 @@ select[data-len]:disabled{opacity:1;color:var(--ink);-webkit-text-fill-color:var
 <datalist id="custList"></datalist><datalist id="supList"></datalist><datalist id="itemList"></datalist>
 
 <dialog id="relab" aria-label="Print labels again"></dialog>
+<dialog id="askQty" aria-label="Check the quantity"></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -618,8 +624,8 @@ const tagsOf = it => { const l = loomOf(it), f = fabricOf(it);
 /* low stock: each item can have a minimum; red = none left, amber = at or below the minimum */
 const minOf = it => Number((it && it.minStock) || 0);
 const lowLevel = (it, left) => { const m = minOf(it); if (!m) return ""; return left <= 0 ? "red" : left <= m ? "amber" : ""; };
-/* quality: saved on each purchase as quality. Purchases made before this box existed count as Premium 2 (owner, 25 Dec 2026); old samples received stay blank */
-const QUALS = ["Premium 1","Premium 2","Normal"], QUAL0 = "Normal", QUAL_OLD = "Premium 2";
+/* quality: saved on each purchase as quality. A new item starts as Premium 2 (owner, 26 Dec 2026). Purchases made before this box existed count as Premium 2 (owner, 25 Dec 2026); old samples received stay blank */
+const QUALS = ["Premium 1","Premium 2","Normal"], QUAL0 = "Premium 2", QUAL_OLD = "Premium 2";
 const qualOf = b => b.quality || (isBSmp(b) ? "" : QUAL_OLD);
 const qualTag = b => { const q = qualOf(b); return q ? '<span class="tag">'+esc(q)+'</span>' : ""; };
 const QUAL_SHORT = {"Premium 1":"P1", "Premium 2":"P2", "Normal":"N"}; /* as printed on the labels */
@@ -685,10 +691,21 @@ const fillLists = () => {
 $("#fFab").innerHTML = '<option value="">All</option>' + FABRICS.map(f=>'<option>'+f+'</option>').join("") + '<option value="-">Not set yet (incl. guessed)</option>';
 $("#bFab").innerHTML = '<option value="">Not set</option>' + FABRICS.map(f=>'<option>'+f+'</option>').join("");
 
+/* what is running out: at or below the minimum, or less left than was sold in the last 30 days */
+const renderAgain = () => {
+  const d30 = daysAgo(30), l = items.map(i => ({i, left: Math.max(0, leftOf(i.id)), sold: soldSince(i.id, d30)})).filter(x => lowLevel(x.i, x.left) || (x.sold > 0 && x.left < x.sold)).sort((a,b) => b.sold-a.sold || a.left-b.left);
+  l.forEach(x => { const b = buys.filter(b => b.itemId===x.i.id && !isBSmp(b) && wKey(b.supplier)!==NO_CODE).sort((a,b)=>(b.ts||0)-(a.ts||0))[0]; x.sup = b ? b.supplier : ""; });
+  $("#agCard").hidden = !l.length; $("#agN").textContent = "(" + num(l.length) + ")";
+  $("#agList").innerHTML = l.map(x => '<li><div><b>'+esc(x.i.name)+'</b><div class="meta">'+num(x.left)+' left · sold '+num(x.sold)+' in 30 days'+(minOf(x.i)?' · min '+num(minOf(x.i)):'')+(x.sup?'<br>last from '+esc(x.sup):'')+'</div></div><button type="button" class="ghost" data-again="'+esc(x.i.id)+'" '+smallBtn+'>Buy</button></li>').join("");
+  $("#agWa").href = "https://wa.me/?text=" + encodeURIComponent("MF DHOTHIS - to buy again (" + today().split("-").reverse().join("-") + ")\n" + l.map((x,k) => (k+1) + ". " + x.i.name + ": " + x.left + " left, sold " + x.sold + " in 30 days" + (x.sup ? " (" + x.sup + ")" : "")).join("\n"));
+};
+$("#agList").addEventListener("click", e => { const b = e.target.closest("[data-again]"), it = b && itemById(b.dataset.again); if (!it) return;
+  show("buy"); setBMode("buy"); $("#bItem").value = it.name; $("#bItem").dispatchEvent(new Event("change")); $("#buyForm").scrollIntoView({block:"start",behavior:"smooth"}); });
+
 const renderAll = () => {
   if (!$("#clrBox").hidden) clrRender();
   if (!allReady()) return;
-  fillLists(); renderToday(); renderBuys(); renderDefects(); renderStock(); renderXlSum(); renderReport(); bkBtn(); buyHint(); bSupShow(); dfSupShow();
+  fillLists(); renderToday(); renderBuys(); renderDefects(); renderStock(); renderAgain(); waitShow(); renderXlSum(); renderReport(); bkBtn(); buyHint(); bSupShow(); dfSupShow();
   if (current && itemById(current.id)) openItem(current.id, true);
   if (pending) { const p = pending; pending = null; openFromCode(p); }
 };
@@ -799,9 +816,11 @@ const labelPages = (copies, f, draw) => {
   }
   return doc;
 };
-const labelsPdf = async (it, copies, f, len, lot, qual) => {
-  const q = qrFor(it.id), doc = labelPages(copies, f, (dc, i, x, y, w, h) => drawLabel(dc, it, q, x, y, w, h, len, lot, qual));
-  await dl.save({filename: "QR labels " + String(it.name).replace(/[^\w .-]/g,"") + " " + String(len).replace(/[^\w .-]/g,"") + " " + (QUAL_SHORT[qual] ? QUAL_SHORT[qual] + " " : "") + (lot ? lot + " " : "") + (f.id==="a4" ? "A4" : f.w + "x" + f.h + "mm" + (f.rows ? " tall" : f.across===2 ? " 2up" : "")) + ".pdf", data: doc.output("blob")});
+/* set = [{it, len, lot, qual, n}], printed one after the other; from..to = which stickers of the whole run */
+const labelsPdf = async (set, f, from, to) => {
+  const all = set.flatMap(x => { const q = qrFor(x.it.id); return Array(x.n).fill({...x, q}); }).slice(from, to);
+  const doc = labelPages(all.length, f, (dc, i, x, y, w, h) => { const o = all[i]; drawLabel(dc, o.it, o.q, x, y, w, h, o.len, o.lot, o.qual); }), {it, len, lot, qual} = set[0], c = t => String(t).replace(/[^\w .-]/g,"");
+  await dl.save({filename: "QR labels " + c(it.name) + (set.length > 1 ? " and " + (set.length-1) + " more " : " " + c(len) + " " + (QUAL_SHORT[qual] ? QUAL_SHORT[qual] + " " : "") + (lot ? lot + " " : "")) + (f.id==="a4" ? "A4" : f.w + "x" + f.h + "mm" + (f.rows ? " tall" : f.across===2 ? " 2up" : "")) + ".pdf", data: doc.output("blob")});
 };
 
 const fmtHtml = () => { const f = getFmt(); return '<div class="grid" style="margin-top:12px"><div class="full"><label for="fmt">Label size</label><select id="fmt">' + FORMATS.map(o => '<option value="'+o.id+'"'+(o.id===f.id?' selected':'')+'>'+esc(o.name)+'</option>').join("") + '</select></div>'
@@ -828,26 +847,109 @@ const labelHtml = (it, copies, len, lot, qual) => '<div class="qrbox">'+qrSvg(it
   + qualHtml(it, qual)
   + lotHtml(it, lot)
   + fmtHtml()
-  + '<div class="row" style="margin-top:12px"><div><label for="copies">Copies</label><input id="copies" type="number" min="1" max="2004" value="'+esc(labelCount(copies||1))+'" inputmode="numeric"></div><button id="pdfBtn">Download labels (PDF)</button></div><p class="meta" id="copiesNote" style="margin-top:6px"></p><div id="pdfMsg"></div>'
+  + '<div class="row" style="margin-top:12px"><div><label for="copies">Copies</label><input id="copies" type="number" min="1" max="2004" value="'+esc(labelCount(copies||1))+'" inputmode="numeric"></div><button id="pdfBtn">Download labels (PDF)</button></div><p class="meta" id="copiesNote" style="margin-top:6px"></p>'
+  + '<div id="exBox" hidden><label class="chk"><input type="checkbox" id="exOn" checked> <span>Print these in the same PDF too</span></label><ul class="list" id="exList"></ul></div>'
+  + '<details id="fillBox" style="margin:10px 0"><summary id="fillSum" style="cursor:pointer;font-weight:600;padding:8px 0"></summary><div class="grid" style="margin-top:6px"><div class="full"><label for="fillItem">Other item</label><input id="fillItem" autocomplete="off"></div><div class="full" id="fillSetW" hidden><label for="fillSet">Which pieces</label><select id="fillSet"></select></div><div><label for="fillN">Labels of that item</label><input id="fillN" type="number" min="1" max="2004" step="1" inputmode="numeric"></div><div style="align-self:end"><button type="button" class="ghost" id="fillAdd" style="width:100%">Add to this print</button></div></div><div id="fillMsg"></div></details>'
+  + '<button type="button" class="ghost" id="keepBtn" style="width:100%;margin-bottom:10px">Don\'t print yet: print with the next item</button>'
+  + '<div id="partBox" hidden><button type="button" id="partBtn" style="width:100%"></button><p class="meta" id="partNote" style="margin-top:6px"></p></div><div id="pdfMsg"></div>'
   + '<p class="meta" style="margin-top:8px">For the shop roll, each PDF page is 3 rows of 2 labels: choose the 102 × 126 mm (4.02 × 4.96 in) paper, and exactly the count you type is printed. If it does not fill the last page, the leftover stickers there come out blank. Print the PDF to the label printer at <b>100% / actual size</b> (not "fit to page"). The size you pick is remembered on this phone.</p>';
 /* print exactly the count asked for (the owner wants labels = pieces); leftover stickers on the last page stay blank */
 const labelCount = v => parseInt(v,10)||0;
 const wantCopies = f => { const n = Math.max(1, Math.min(2004, parseInt($("#copies").value)||1)), per = f.rows ? f.rows*2 : 1; return {n, out: n, per}; };
-const copiesNote = f => { const c = wantCopies(f); $("#copiesNote").textContent = c.per > 1 ? c.out + (c.out===1 ? " label, " : " labels, ") + Math.ceil(c.out/c.per) + (c.out<=c.per ? " page" : " pages") + (c.out % c.per ? " (" + (c.per - c.out % c.per) + " blank on the last page)" : "") : ""; };
-const bindPdf = (it, buyId) => {
-  copiesNote(getFmt()); $("#copies").addEventListener("input", () => copiesNote(getFmt()));
-  $("#copies").addEventListener("change", () => { $("#copies").value = wantCopies(getFmt()).out; copiesNote(getFmt()); });
-  $("#fmt").addEventListener("change", () => { document.querySelectorAll(".cust").forEach(el => el.hidden = $("#fmt").value!=="custom"); document.querySelectorAll(".gapf").forEach(el => el.hidden = !$("#fmt").value.startsWith("tsc")); document.querySelectorAll(".rowf").forEach(el => el.hidden = $("#fmt").value!=="tsc50x40x6"); copiesNote(readFmt()); });
-  ["#fw","#fh","#fg","#frg"].forEach(s => $(s).addEventListener("change", readFmt));
-  $("#pdfBtn").addEventListener("click", async () => {
-    const f = readFmt(), n = wantCopies(f).out, len = lenGet("lbLen");
-    if (!len) return msg($("#pdfMsg"), "Choose the length to print on the label.", false);
-    try { await labelsPdf(it, n, f, len, $("#lbLot").value, $("#lbQual").value); msg($("#pdfMsg"), n + (n===1 ? " label saved." : " labels saved."), true);
-      if (buyId) await db.doc("buys/"+buyId).update({labels: n});
-      else { const cur = itemById(it.id) || it; await db.doc("items/"+it.id).update({extraLabels: Number(cur.extraLabels||0) + n}); }
-    } catch(e) { msg($("#pdfMsg"), "Couldn't save the labels: " + (e.message||e.code||e), false); }
-  });
+/* labels waiting to be printed together with another item, so the last page isn't left half blank (owner, 26 Dec 2026). Kept on this phone only.
+   One entry: {t, itemId, buyId (only for a new purchase), len, lot, qual, n} */
+let wait = []; try { wait = JSON.parse(localStorage.getItem("mf.wait")) || []; } catch {}
+let cardRefresh = () => {};
+const waitText = w => [(itemById(w.itemId)||{}).name, w.len, QUAL_SHORT[w.qual], w.lot].filter(Boolean).join(" · ");
+const waitLi = w => '<li><div><b>'+num(w.n)+(w.n===1?' label':' labels')+'</b><div class="meta">'+esc(waitText(w))+'</div></div><button type="button" class="ghost" data-waitdel="'+esc(w.t)+'" '+smallBtn+'>Remove</button></li>';
+const waitShow = () => {
+  if (allReady()) wait = wait.filter(w => itemById(w.itemId) && (!w.buyId || buys.some(b => b.id===w.buyId)));
+  $("#waitBox").hidden = !wait.length;
+  $("#waitBox").innerHTML = wait.length ? '<h3 style="font-size:18px;margin:0">Labels waiting to print</h3><ul class="list">'+wait.map(waitLi).join("")+'</ul><p class="meta">Save the next purchase and these print with it, or print them now.</p><button type="button" data-waitgo style="width:100%">Print now</button>' : "";
 };
+const waitSave = l => { wait = l; try { localStorage.setItem("mf.wait", JSON.stringify(l)); } catch {} waitShow(); cardRefresh(); };
+document.addEventListener("click", e => {
+  const d = e.target.closest("[data-waitdel]"); if (d) return waitSave(wait.filter(w => w.t !== d.dataset.waitdel));
+  if (!e.target.closest("[data-waitgo]") || !wait.length) return;
+  const w = wait[0], it = itemById(w.itemId), c = $("#labelCard"); if (!it) return;
+  $("#itemDetail").innerHTML = ""; $("#itemDetail").hidden = true;
+  c.innerHTML = labelHtml(it, w.n, w.len, w.lot, w.qual); c.hidden = false; c.dataset.buy = ""; bindPdf(it, w.buyId || null, w.t); c.scrollIntoView({block:"start",behavior:"smooth"});
+});
+/* a big job is offered in parts of about 100 labels, so a mistake or a jam never means hundreds of stickers (owner, 26 Dec 2026) */
+const bindPdf = (it, buyId, mainT) => {
+  let done = 0, frozen = null, sets = [], fillAuto = true; const card = $("#pdfBtn").closest(".card"); if (card) card.dataset.got = 0;
+  const others = () => frozen || wait.filter(w => w.t !== mainT && itemById(w.itemId));
+  const extra = () => $("#exOn").checked ? others() : [];
+  const calc = () => { const c = wantCopies(getFmt()), f = getFmt(), per = f.id==="a4" ? 24 : f.rows ? f.rows*2 : f.across===2 ? 2 : 1, n = c.n + extra().reduce((a,w)=>a+w.n,0); return {main: c.n, n, per, size: Math.ceil(100/per)*per, blank: (per - n % per) % per}; };
+  const upd = () => {
+    if (!$("#exOn") || !$("#pdfBtn")) return;
+    const {n, per, size, blank} = calc(), big = n > size, left = n - done, k = Math.min(size, left), ex = others();
+    $("#copiesNote").textContent = per > 1 ? num(n) + (n===1 ? " label, " : " labels, ") + num(Math.ceil(n/per)) + (n<=per ? " page" : " pages") + (blank ? ". " + blank + (blank===1 ? " sticker" : " stickers") + " blank on the last page." : ". No blank stickers.") : "";
+    $("#exBox").hidden = !ex.length; $("#exList").innerHTML = ex.map(frozen ? w => waitLi(w).replace(/<button.*<\/button>/, "") : waitLi).join("");
+    $("#fillSum").textContent = blank ? "Use the " + blank + " blank " + (blank===1 ? "sticker" : "stickers") + " for another item" : "Add another item to this print";
+    $("#fillBox").hidden = per === 1 || !!frozen; if (fillAuto) $("#fillN").value = blank || "";
+    $("#keepBtn").hidden = !!frozen || done > 0 || !!mainT || !card || card.id !== "labelCard";
+    $("#partBox").hidden = !big; $("#pdfBtn").classList.toggle("ghost", big); $("#pdfBtn").textContent = big ? "Download all " + num(n) + " at once" : ex.length && $("#exOn").checked ? "Download " + num(n) + " labels (PDF)" : "Download labels (PDF)";
+    if (!big) return; $("#partBtn").disabled = left <= 0; $("#partBtn").textContent = left <= 0 ? "All " + num(n) + " downloaded" : "Download " + (done ? "next " : "first ") + num(k);
+    $("#partNote").textContent = done ? num(done) + " of " + num(n) + " downloaded. " + (left > 0 ? "Print these first, then take the next part." : "") : "Safer: print about 100 at a time. If something is wrong, you can stop after the first part.";
+  };
+  const reset = () => { done = 0; upd(); };
+  cardRefresh = reset; upd();
+  $("#copies").addEventListener("input", reset); $("#exOn").addEventListener("change", reset);
+  $("#copies").addEventListener("change", () => { $("#copies").value = wantCopies(getFmt()).out; reset(); });
+  $("#fmt").addEventListener("change", () => { document.querySelectorAll(".cust").forEach(el => el.hidden = $("#fmt").value!=="custom"); document.querySelectorAll(".gapf").forEach(el => el.hidden = !$("#fmt").value.startsWith("tsc")); document.querySelectorAll(".rowf").forEach(el => el.hidden = $("#fmt").value!=="tsc50x40x6"); readFmt(); reset(); });
+  ["#fw","#fh","#fg","#frg"].forEach(s => $(s).addEventListener("change", () => { readFmt(); reset(); }));
+  /* another item for the blank stickers: its length, quality and weaver code come from one of its own purchases */
+  const fillItem = () => itemByName(fixName($("#fillItem").value)) || itemByAlias($("#fillItem").value);
+  const fillSets = () => { const o = fillItem(), m = new Map(); if (o) buys.filter(b => b.itemId===o.id).sort((a,b)=>(b.ts||0)-(a.ts||0)).forEach(b => { const v = {len: lenOf(b), qual: qualOf(b), lot: lotCode(codeOf(b.supplier), b.date)}, k = Object.values(v).join("|"); if (!m.has(k)) m.set(k, {...v, sup: b.supplier}); });
+    sets = [...m.values()].slice(0,20); $("#fillSetW").hidden = !sets.length; $("#fillSet").innerHTML = sets.map((v,i) => '<option value="'+i+'">'+esc([v.len, QUAL_SHORT[v.qual], v.lot, v.sup].filter(Boolean).join(" · "))+'</option>').join(""); };
+  suggest($("#fillItem"), itemSrc, o => { if (o.alias) { const x = itemById(o.id); if (x) $("#fillItem").value = x.name; } fillSets(); });
+  $("#fillItem").addEventListener("input", fillSets); $("#fillN").addEventListener("input", () => fillAuto = false);
+  $("#fillAdd").addEventListener("click", async () => {
+    const o = fillItem(), n = parseInt($("#fillN").value,10)||0, v = sets[$("#fillSet").value];
+    if (!o || !v) return msg($("#fillMsg"), "Pick an item from the list.", false);
+    if (n < 1 || n > 2004) return msg($("#fillMsg"), "Enter how many labels.", false);
+    if (n > QTY_ASK && !await askQty(n, 0, o.name, "The quantity is greater than " + QTY_ASK + ".")) return;
+    $("#fillItem").value = ""; $("#fillMsg").innerHTML = ""; fillSets(); fillAuto = true; $("#exOn").checked = true;
+    waitSave([...wait, {t: "w" + Date.now(), itemId: o.id, len: v.len, lot: v.lot, qual: v.qual, n}]);
+  });
+  $("#keepBtn").addEventListener("click", () => {
+    const len = lenGet("lbLen"); if (!len) return msg($("#pdfMsg"), "Choose the length to print on the label.", false);
+    const e = {t: "w" + Date.now(), itemId: it.id, len, lot: $("#lbLot").value, qual: $("#lbQual").value, n: wantCopies(getFmt()).n}; if (buyId) e.buyId = buyId;
+    cardRefresh = () => {}; card.hidden = true; card.innerHTML = ""; card.dataset.buy = ""; waitSave([...wait, e]); $("#waitBox").scrollIntoView({block:"center",behavior:"smooth"});
+  });
+  const run = async part => {
+    const f = readFmt(), {n: all, size, main} = calc(), from = part ? done : 0, to = part ? Math.min(done + size, all) : all, len = lenGet("lbLen"), ex = extra(); if (to <= from) return;
+    if (!len) return msg($("#pdfMsg"), "Choose the length to print on the label.", false);
+    const set = [{it, buyId, len, lot: $("#lbLot").value, qual: $("#lbQual").value, n: main}, ...ex.map(w => ({...w, it: itemById(w.itemId)}))];
+    try { await labelsPdf(set, f, from, to); msg($("#pdfMsg"), num(to-from) + (to-from===1 ? " label saved." : " labels saved."), true);
+      if (part) done = to; if (card) card.dataset.got = Math.min(to, main);
+      if (to === all) { frozen = ex; const gone = new Set([mainT, ...ex.map(w => w.t)]), keep = cardRefresh; cardRefresh = () => {}; waitSave(wait.filter(w => !gone.has(w.t))); cardRefresh = keep; }
+      upd();
+      let at = 0; const more = {};
+      for (const x of set) { const a = Math.max(from, at), b = Math.min(to, at + x.n), g = b - a, upTo = b - at; at += x.n; if (g <= 0) continue;
+        if (x.buyId) await db.doc("buys/"+x.buyId).update({labels: upTo}); else more[x.it.id] = (more[x.it.id]||0) + g; }
+      for (const [id, g] of Object.entries(more)) { const cur = itemById(id); await db.doc("items/"+id).update({extraLabels: Number((cur||{}).extraLabels||0) + g}); }
+    } catch(e) { msg($("#pdfMsg"), "Couldn't save the labels: " + (e.message||e.code||e), false); }
+  };
+  $("#pdfBtn").addEventListener("click", () => run(false)); $("#partBtn").addEventListener("click", () => run(true));
+};
+document.addEventListener("click", e => { const b = e.target.closest("[data-fixqty]"); if (!b) return; renderBuys(true);
+  const x = $('#recentBuys [data-edit="buys/'+b.dataset.fixqty+'"]'); if (!x) return; const li = x.closest("li"); x.click(); li.scrollIntoView({block:"center",behavior:"smooth"}); });
+
+/* any quantity above 102 (17 label pages) is asked about before anything is saved or printed (owner, 26 Dec 2026); so is a smaller one far above the usual */
+const QTY_ASK = 102;
+const qtyOdd = (id, q, skip) => {
+  const max = buys.filter(b => b.itemId===id && b.id!==skip && !isBSmp(b)).reduce((m,b) => Math.max(m, Number(b.qty)||0), 0);
+  const big = q > QTY_ASK, odd = max && q >= 50 && q > 3*max;
+  return [big ? "The quantity is greater than " + QTY_ASK + "." : "", max && (odd || (big && q > max)) ? "The biggest purchase of this dhoti so far is " + num(max) + " pieces." : ""].filter(Boolean).join(" ");
+};
+const askQty = (q, labels, name, why) => new Promise(res => {
+  const d = $("#askQty"); let ok = false;
+  d.innerHTML = '<h3 style="font-size:20px;margin:0">Is the quantity right?</h3><p style="font-size:34px;font-weight:800;margin:10px 0 0">'+esc(num(q))+' pieces</p><p class="meta">'+esc(name)+'<br>'+esc(why)+(labels ? ' It will make <b>'+esc(num(labels))+' labels</b>.' : '')+'</p><button type="button" style="width:100%" data-no>No, correct it</button><button type="button" class="ghost" style="width:100%;margin-top:10px" data-yes>Yes, '+esc(num(q))+' is right</button>';
+  d.querySelector("[data-yes]").onclick = () => { ok = true; d.close(); }; d.querySelector("[data-no]").onclick = () => d.close();
+  d.onclose = () => res(ok); d.showModal();
+});
 
 /* what is printed on a purchase's labels. After an edit the old and new are compared; if anything differs, the app offers that set again (owner, 26 Dec 2026) */
 const LABEL_PARTS = {name:"Item name", no:"Item number and QR", rack:"Rack", loom:"HL / PL", qual:"Quality", len:"Length", lot:"Weaver code"};
@@ -858,7 +960,7 @@ const setCount = b => isBSmp(b) ? Number(b.qty)||0 : Math.min(Number(b.qty)||0, 
 const openSet = (buyId, n) => {
   const b = buys.find(x => x.id===buyId), it = b && itemById(b.itemId); if (!it) return;
   show("buy"); $("#itemDetail").innerHTML = ""; $("#itemDetail").hidden = true;
-  const v = labelVals(b), c = $("#labelCard"); c.innerHTML = labelHtml(it, n || setCount(b) || 1, lenOf(b), v.lot, qualOf(b)); c.hidden = false; bindPdf(it, null); c.scrollIntoView({block:"start",behavior:"smooth"});
+  const v = labelVals(b), c = $("#labelCard"); c.innerHTML = labelHtml(it, n || setCount(b) || 1, lenOf(b), v.lot, qualOf(b)); c.hidden = false; c.dataset.buy = ""; bindPdf(it, null); c.scrollIntoView({block:"start",behavior:"smooth"});
 };
 const offerLabels = before => {
   const ch = [], more = [];
@@ -1138,6 +1240,11 @@ document.addEventListener("click", e => {
     if (isSale) { const it = move || itemById(r.itemId), as = it ? soldAsFor(it, who) : null; up.soldAs = as ? as.name : ""; }
     up.len = len; if (isSale && (lenCh || move) && !r.defId) up.buyRate = Math.round(avgLen(move ? move.id : r.itemId, len)*100)/100;
     const btn = fm.querySelector("button[type=submit]"); btn.disabled = true;
+    if (k === "buy" && q > oldQ) { const why = qtyOdd(move ? move.id : r.itemId, q, r.id); if (why && !await askQty(q, 0, move ? move.name : r.item, why)) { btn.disabled = false; $("#"+f("q")).focus(); return; } }
+    /* labels of this purchase still open in the label box: they follow the corrected count */
+    const lc = $("#labelCard"), mine = !isSale && !lc.hidden && lc.dataset.buy === r.id, got = mine ? Number(lc.dataset.got)||0 : 0;
+    const wq = !isSale && wait.find(w => w.buyId===r.id);
+    if ((mine && !got) || wq) up.labels = q;
     if (move) { up.itemId = move.id; up.item = move.name; if (!isSale) up.labels = 0; }
     const was = isSale ? null : labelSnap(r.itemId);
     try {
@@ -1150,7 +1257,15 @@ document.addEventListener("click", e => {
       await db.doc(col + "/" + id).update(up); if (rename) await renameItem(itemById(r.itemId), rename); refreshAfterEdit();
       if (isSale && move) msg($("#scanMsg"), "Item changed from " + r.item + " to " + move.name + ". Stock of both is corrected.", true);
       if (!isSale) msg($("#buyMsg"), (move ? "Moved to " + move.name + ". Its QR is No. " + no(move.id) + ", so print new labels for these pieces." : rename ? "Name corrected to " + rename + ". The QR is the same; print new labels if the old name is on them." : "Purchase corrected. Stock updated.") + wNote, true);
-      if (was && !offerLabels(was) && !isBSmp(r)) $("#buyMsg").firstChild.textContent += " No new labels needed."; }
+      const nb = mine && buys.find(x => x.id===r.id), nit = nb && itemById(nb.itemId), ow = mine && was.get(r.id), nv = nb && labelVals(nb);
+      const same = nv && ow && Object.keys(LABEL_PARTS).every(x => ow[x] === nv[x]);
+      if (wq) { const x = buys.find(y => y.id===r.id), v = x && labelVals(x);
+        if (v) { waitSave(wait.map(w => w.t===wq.t ? {...w, itemId: x.itemId, len: lenOf(x), lot: v.lot, qual: qualOf(x), n: q} : w)); $("#buyMsg").firstChild.textContent += " The waiting labels are corrected to " + num(q) + "."; } }
+      else if (nit && (!got || (same && got < q))) {
+        lc.innerHTML = labelHtml(nit, q - got, lenOf(nb), nv.lot, qualOf(nb)); if (got) lc.dataset.buy = ""; bindPdf(nit, got ? null : r.id);
+        $("#buyMsg").firstChild.textContent += " The label box is corrected to " + num(q - got) + (got ? " more" : "") + " labels."; }
+      else { if (mine) { lc.hidden = true; lc.innerHTML = ""; }
+        if (was && !offerLabels(was) && !isBSmp(r)) $("#buyMsg").firstChild.textContent += " No new labels needed."; } }
     catch(err) { btn.disabled = false; msg(m, "Not saved. Check your connection and try again.", false); }
   });
 });
@@ -1164,36 +1279,54 @@ const fixName = s => { let n = String(s||"").trim().replace(/\s+/g," ").replace(
 const autoFill = (s, v) => { const el = $(s), a = el.dataset.auto; if (el.value && el.value !== a) return; el.value = v || el.dataset.base || ""; el.dataset.auto = el.value; };
 /* the purchase rate filled in is the one most pieces of the item were bought at, not the last one, so one wrong entry doesn't carry on (owner, 26 Dec 2026).
    Equal pieces: the newer rate. No earlier purchase: 0, and the box stays empty. */
-const mainRate = id => {
+const mainRate = (id, g) => {
   const m = new Map();
-  buys.filter(b => b.itemId===id && !isBSmp(b) && Number(b.rate)>0).forEach(b => { const k = Number(b.rate), g = m.get(k) || {k, n:0, ts:0}; g.n += Number(b.qty||0); g.ts = Math.max(g.ts, b.ts||0); m.set(k, g); });
+  (g ? g.l : buys.filter(b => b.itemId===id && !isBSmp(b))).filter(b => Number(b.rate)>0).forEach(b => { const k = Number(b.rate), g = m.get(k) || {k, n:0, ts:0}; g.n += Number(b.qty||0); g.ts = Math.max(g.ts, b.ts||0); m.set(k, g); });
   return ([...m.values()].sort((a,b) => b.n-a.n || b.ts-a.ts)[0] || {k:0}).k;
 };
+/* a 2 mtr and a 4 mtr dhoti cost differently, so only purchases of the length in the form are compared */
+const formRate = it => { const g = picked(it); if (g) return mainRate(it.id, g);
+  const l = buys.filter(b => b.itemId===it.id && !isBSmp(b)).sort((a,b)=>(b.ts||0)-(a.ts||0)), len = $("#bLen").dataset.typed ? lenGet("bLen") : l.length ? lenOf(l[0]) : "";
+  return mainRate(it.id, {l: l.filter(b => lenOf(b)===len)}); };
+/* the different ways an item was bought (weaver + length + quality), newest first. Tapping one fills all three, and the rate most of those pieces were bought at (owner, 26 Dec 2026) */
+let bPick = null;
+const pastOf = id => { const m = new Map(); buys.filter(b => b.itemId===id && !isBSmp(b)).sort((a,b)=>(b.ts||0)-(a.ts||0)).forEach(b => { const k = wKey(b.supplier)+"|"+lenOf(b)+"|"+qualOf(b); if (!m.has(k)) m.set(k, {k, last:b, l:[]}); m.get(k).l.push(b); }); return [...m.values()]; };
+const picked = it => (it && bPick && bPick.id===it.id && pastOf(it.id).find(g => g.k===bPick.k)) || null;
+const pastShow = it => {
+  const l = it ? pastOf(it.id) : [], sup = supName($("#bSup").value), now = wKey(sup)+"|"+lenGet("bLen")+"|"+$("#bQual").value;
+  const h = l.length < 2 ? "" : '<div class="meta" style="margin-top:8px;font-weight:600">Bought before like this. Tap the one that matches:</div>' + l.slice(0,5).map(g => { const c = codeOf(g.last.supplier), rt = mainRate(it.id, g); return '<button type="button" class="ghost past" data-past="'+esc(g.k)+'" aria-pressed="'+(g.k===now)+'">'+esc([(c ? c+" " : "")+g.last.supplier, lenOf(g.last), qualOf(g.last), rt ? money(rt) : ""].filter(Boolean).join(" · "))+'<span class="meta" style="display:block;font-weight:400">last '+esc(num(g.last.qty))+' pcs on '+esc(String(g.last.date||"").split("-").reverse().join("-"))+'</span></button>'; }).join("");
+  const el = $("#bPast"); if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; }
+};
+$("#bPast").addEventListener("click", e => { const b = e.target.closest("[data-past]"), it = itemByName(fixName($("#bItem").value)) || itemByAlias($("#bItem").value); if (!b || !it) return;
+  bPick = {id: it.id, k: b.dataset.past}; ["#bSup","#bRate"].forEach(x => $(x).dataset.auto = $(x).value); delete $("#bRate").dataset.typedFor; delete $("#bLen").dataset.typed; delete $("#bQual").dataset.typed; buyHint(); });
 const buyFill = it => {
+  const g = picked(it);
   /* a rate typed for one item is not kept when another item is chosen */
   const rt = $("#bRate"), rf = rt.dataset.typedFor; if (rf && rf !== (it ? it.id : "")) { rt.value = ""; delete rt.dataset.auto; delete rt.dataset.typedFor; }
   const l = it ? buys.filter(b => b.itemId===it.id).sort((a,b)=>(b.ts||0)-(a.ts||0)) : [], real = l.filter(b => !isBSmp(b)), last = real[0];
-  const from = (real.find(b => wKey(b.supplier)!==NO_CODE) || l.find(b => wKey(b.supplier)!==NO_CODE) || {}).supplier;
+  const from = g ? g.last.supplier : (real.find(b => wKey(b.supplier)!==NO_CODE) || l.find(b => wKey(b.supplier)!==NO_CODE) || {}).supplier;
   autoFill("#bSup", from); bSupShow();
-  autoFill("#bRate", bMode !== "sample" && it && mainRate(it.id) ? String(mainRate(it.id)) : "");
+  autoFill("#bRate", bMode !== "sample" && it && formRate(it) ? String(formRate(it)) : "");
   autoFill("#bRack", it && it.rack);
-  return last;
+  return g ? g.last : last;
 };
 /* the item already exists but its bracket letters were typed differently (small / capital): the typed way wins, and the name is corrected everywhere (owner, 26 Dec 2026) */
 const reCase = (it, typed) => { const n = fixName(typed); return it && n !== it.name && norm(n) === norm(it.name) ? n : ""; };
 const buyHint = () => {
   const fx = fixName($("#bItem").value), it = itemByName(fx) || itemByAlias($("#bItem").value);
   $("#bHint").textContent = !$("#bItem").value.trim() ? "" : it ? "Existing item " + it.name + " (No. " + no(it.id) + "), " + leftOf(it.id) + " in stock. Same QR as before." + (reCase(it, $("#bItem").value) ? " Its name will change to " + fx + " when you save." : "") : "New item, will be saved as " + fx + ". It will get its own QR code.";
-  const last = buyFill(it); if (last) $("#bHint").textContent += " Details filled from the last purchase (" + String(last.date||"").split("-").reverse().join("-") + ")" + (bMode !== "sample" && mainRate(it.id) ? ", rate " + money(mainRate(it.id)) + " is the price of most pieces" : "") + ". Check the weaver and rate.";
+  const last = buyFill(it); if (last) $("#bHint").textContent += " Details filled from the last purchase (" + String(last.date||"").split("-").reverse().join("-") + ")" + (bMode !== "sample" && formRate(it) ? ", rate " + money(formRate(it)) + " is the price of most pieces" : "") + ". Check the weaver and rate.";
   if (it) { if (!$("#bLoom").dataset.typed) $("#bLoom").value = it.loom || ""; $("#bFab").value = it.fabric || ""; }
   else if ($("#bItem").value.trim() && !$("#bFab").dataset.typed) { $("#bFab").value = fabricGuess(fx); }
-  if (!$("#bQual").dataset.typed) $("#bQual").value = it ? lastQual(it.id) : QUAL0;
+  if (!$("#bQual").dataset.typed) $("#bQual").value = it ? (picked(it) ? qualOf(picked(it).last) : lastQual(it.id)) : QUAL0;
   if (!$("#bLen").dataset.typed) lenSet("bLen", last ? lenOf(last) : (it && it.len) || LEN0);
+  pastShow(it);
   const l = loomFromName(fx); $("#bLoom").options[0].textContent = l ? "From name: " + LOOM[l] : "Choose handloom or powerloom";
 };
 $("#bFab").addEventListener("change", () => $("#bFab").dataset.typed = "1");
 $("#bLoom").addEventListener("change", () => $("#bLoom").dataset.typed = "1");
 $("#bQual").addEventListener("change", () => $("#bQual").dataset.typed = "1");
+["#bSup","#bLen","#bLenO","#bQual"].forEach(x => $(x).addEventListener("change", () => { if ($("#bItem").value.trim()) buyHint(); }));
 $("#bItem").addEventListener("change", () => { delete $("#bLoom").dataset.typed; $("#bLoom").value = ""; buyHint(); });
 ["#bLen","#bLenO"].forEach(x => $(x).addEventListener("input", () => $("#bLen").dataset.typed = "1"));
 $("#bItem").addEventListener("input", buyHint);
@@ -1224,6 +1357,9 @@ $("#buyForm").addEventListener("submit", async e => {
   if (!$("#bLoom").value && !loomFromName(fixName($("#bItem").value))) { msg($("#buyMsg"), "Choose Handloom or Powerloom. It can't be saved without it.", false); $("#bLoom").focus(); return; }
   const sup = supName($("#bSup").value); if (!sup) return msg($("#buyMsg"), sup === null ? "No weaver has that code. Type the weaver's name." : "Enter the weaver or supplier.", false);
   const btn = e.submitter; if (btn) btn.disabled = true;
+  { const it0 = itemByName(fixName($("#bItem").value)) || itemByAlias($("#bItem").value), q0 = parseInt($("#bQty").value,10)||0, l0 = parseInt($("#bLabels").value,10)||0;
+    const why = qtyOdd(it0 && it0.id, q0) || (l0 > q0 && l0 > 50 ? "The labels are more than the pieces." : "");
+    if (why && !await askQty(q0, l0, fixName($("#bItem").value), why)) { if (btn) btn.disabled = false; const el = $(l0 > q0 ? "#bLabels" : "#bQty"); el.focus(); el.select(); return; } }
   try {
     const hadCode = codeOf(sup), code = await ensureCode(sup), bDay = $("#bDate").value;
     const name = fixName($("#bItem").value), rack = $("#bRack").value.trim();
@@ -1246,11 +1382,11 @@ $("#buyForm").addEventListener("submit", async e => {
     const sm = bMode === "sample", bq = parseInt($("#bQty").value,10);
     await db.doc("buys/"+bid).set({id: bid, kind: sm ? "sample" : "buy", itemId: it.id, item: it.name, len, quality: $("#bQual").value, supplier: sup, qty: bq, rate: sm ? (Number($("#bRate").value)||0) : Number($("#bRate").value), date: $("#bDate").value, bill: $("#bBill").value.trim(), labels, ts});
     msg($("#buyMsg"), (sm ? "Sample noted: " + bq + " × " + it.name + " " + len + " from " + sup + ". " : "") + (isNew ? "New item saved as No. " + no(it.id) + "." + (labels > 0 ? " Download its QR labels below." : "") : sm ? "Not added to stock or purchases." : "Added to " + it.name + " (" + len + "). Stock updated.") + (code ? " " + sup + (hadCode ? " is " : " got the new code ") + code + "." : ""), true);
-    if (labels > 0) { $("#itemDetail").innerHTML = ""; $("#itemDetail").hidden = true; $("#labelCard").innerHTML = labelHtml(it, labels, len, lotCode(code, bDay), $("#bQual").value); $("#labelCard").hidden = false; bindPdf(it, bid); $("#labelCard").scrollIntoView({block:"start",behavior:"smooth"}); }
+    if (labels > 0) { $("#itemDetail").innerHTML = ""; $("#itemDetail").hidden = true; $("#labelCard").innerHTML = '<button type="button" class="ghost" data-fixqty="'+esc(bid)+'" style="width:100%;margin-bottom:12px">Wrong quantity? Correct it before printing</button>' + labelHtml(it, labels, len, lotCode(code, bDay), $("#bQual").value); $("#labelCard").hidden = false; $("#labelCard").dataset.buy = bid; bindPdf(it, bid); $("#labelCard").scrollIntoView({block:"start",behavior:"smooth"}); }
     else $("#labelCard").hidden = true;
     ["#bItem","#bQty","#bRate","#bBill","#bRack","#bLoom","#bFab"].forEach(s=>$(s).value=""); lenSet("bLen", LEN0); $("#bQual").value = QUAL0; delete $("#bQual").dataset.typed; delete $("#bLen").dataset.typed; delete $("#bFab").dataset.typed; delete $("#bLoom").dataset.typed; delete $("#bLabels").dataset.typed; $("#bLabels").value = "";
     ["#bRate","#bRack"].forEach(s => delete $(s).dataset.auto); delete $("#bRate").dataset.typedFor; $("#bSup").dataset.auto = $("#bSup").dataset.base = $("#bSup").value; /* the supplier stays for the next item of the same bill, unless that item has its own */
-    $("#bHint").textContent = "";
+    $("#bHint").textContent = ""; bPick = null; pastShow(null);
   } catch(err) { msg($("#buyMsg"), "Not saved. Check your connection and try again.", false); }
   if (btn) btn.disabled = false;
 });
