@@ -400,7 +400,9 @@ select[data-len]:disabled{opacity:1;color:var(--ink);-webkit-text-fill-color:var
 <div class="scroll"><table class="rt" id="rCust"></table></div>
 <div class="card" id="rParty" hidden></div>
 <h3 style="font-size:20px;margin-top:20px">By item</h3>
+<p class="meta">Tap a dhoti to see each party's price.</p>
 <div class="scroll"><table class="rt" id="rItem"></table></div>
+<div class="card" id="rRates" style="scroll-margin-top:125px" hidden></div>
 <h3 style="font-size:20px;margin-top:20px">By day</h3>
 <div class="scroll"><table class="rt" id="rDay"></table></div>
 <h3 style="font-size:20px;margin-top:20px">Samples with parties now</h3>
@@ -1683,7 +1685,7 @@ const tbl = (el, head, list, cols) => {
   const tot = list.reduce((a,g)=>({pcs:a.pcs+g.pcs, amt:a.amt+g.amt, prof:a.prof+g.prof, n:a.n+g.n}), {pcs:0,amt:0,prof:0,n:0});
   const rt = list.reduce((a,g)=>a+g.rAmt,0);
   el.innerHTML = '<thead><tr><th>'+head+'</th><th>Pcs</th><th>Returns</th><th>Amount</th></tr></thead><tbody>'
-    + (list.length ? list.map(g => '<tr'+(cols==="cust"?' data-party="'+esc(g.k)+'" tabindex="0"':'')+'><td>'+esc(g.k)+(cols==="cust"?' <span class="meta">('+g.n+' bill'+(g.n!==1?'s':'')+')</span>':'')+'</td><td>'+num(g.pcs)+'</td><td>'+(g.rAmt?'−'+money(g.rAmt):'')+'</td><td>'+money(g.amt)+'</td></tr>').join("") : '<tr><td colspan="4" class="meta">No sales in this period.</td></tr>')
+    + (list.length ? list.map(g => '<tr'+(cols==="cust"?' data-party="'+esc(g.k)+'" tabindex="0"':cols==="item"?' data-ritem="'+esc(g.k)+'" tabindex="0"':'')+'><td>'+esc(g.k)+(cols==="cust"?' <span class="meta">('+g.n+' bill'+(g.n!==1?'s':'')+')</span>':'')+'</td><td>'+num(g.pcs)+'</td><td>'+(g.rAmt?'−'+money(g.rAmt):'')+'</td><td>'+money(g.amt)+'</td></tr>').join("") : '<tr><td colspan="4" class="meta">No sales in this period.</td></tr>')
     + '</tbody>' + (list.length > 1 ? '<tfoot><tr><td>Total</td><td>'+num(tot.pcs)+'</td><td>'+(rt?'−'+money(rt):'')+'</td><td>'+money(tot.amt)+'</td></tr></tfoot>' : '');
 };
 const renderReport = () => {
@@ -1691,13 +1693,40 @@ const renderReport = () => {
   const rets = r.rows.filter(s => kindOf(s)==="return"), rAmt = -rets.reduce((a,s)=>a+Number(s.qty||0)*Number(s.rate||0),0), rPcs = -rets.reduce((a,s)=>a+Number(s.qty||0),0);
   const sGiven = r.smp.filter(s=>kindOf(s)==="sample").reduce((a,s)=>a+Number(s.qty||0),0);
   $("#rSum").innerHTML = '<div><b>'+num(pcs)+'</b><span>pieces sold (after returns) · '+esc(r.label)+'</span></div><div><b>'+money(amt)+'</b><span>sales amount (after returns)</span></div><div><b>'+money(rAmt)+'</b><span>returns · '+num(rPcs)+' pcs</span></div><div><b>'+num(sGiven)+'</b><span>pieces given as samples</span></div>';
-  tbl($("#rCust"), "Customer", r.cust, "cust"); tbl($("#rItem"), "Item", r.item); tbl($("#rDay"), "Date", r.day);
+  tbl($("#rCust"), "Customer", r.cust, "cust"); tbl($("#rItem"), "Item", r.item, "item"); tbl($("#rDay"), "Date", r.day);
   if (partyOpen) renderParty(partyOpen, true);
+  if (ratesOpen) renderRates(ratesOpen, true);
   const sr = smpRows();
   $("#rSmp").innerHTML = '<thead><tr><th>Party</th><th>Item</th><th>Pcs</th></tr></thead><tbody>' + (sr.length ? sr.map(g => '<tr><td>'+esc(g.cust)+'</td><td>'+esc(g.item+(g.len?' '+g.len:''))+'</td><td>'+num(g.pcs)+'</td></tr>').join("") : '<tr><td colspan="3" class="meta">No samples out.</td></tr>') + '</tbody>';
   $("#rSmpIn").innerHTML = '<thead><tr><th>Date</th><th>From</th><th>Item</th><th>Pcs</th><th>Cost</th></tr></thead><tbody>' + (r.smpIn.length ? r.smpIn.map(b => '<tr><td>'+esc(b.date)+'</td><td>'+esc(b.supplier)+'</td><td>'+esc(b.item)+lenTag(b)+'</td><td>'+num(b.qty)+'</td><td>'+(Number(b.rate)?money(b.qty*b.rate):'Free')+'</td></tr>').join("") : '<tr><td colspan="5" class="meta">No samples received in this period.</td></tr>') + '</tbody>'
     + (r.smpIn.some(b=>Number(b.rate)) ? '<tfoot><tr><td colspan="4">Sample cost</td><td>'+money(r.smpIn.reduce((a,b)=>a+Number(b.qty||0)*Number(b.rate||0),0))+'</td></tr></tfoot>' : '');
 };
+/* one dhoti: the price given to each party in the chosen period. Different lengths and seconds have their own price, so they get their own row */
+let ratesOpen = "";
+const itemRates = item => {
+  const m = new Map(), k = norm(item);
+  const rows = reportData().rows.filter(s => norm(s.item||"—")===k).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.ts||0)-(a.ts||0));
+  for (const s of rows) {
+    const key = [norm(s.customer), lenOf(s), s.seconds?1:0].join("|"), g = m.get(key) || {cust:s.customer||"—", len:lenOf(s), sec:!!s.seconds, pcs:0, rates:[], last:""};
+    g.pcs += Number(s.qty||0);
+    if (kindOf(s)==="sale") { const v = Number(s.rate||0); if (!g.rates.includes(v)) g.rates.push(v); if (!g.last) g.last = s.date||""; }
+    m.set(key, g);
+  }
+  return [...m.values()].sort((a,b)=>a.cust.localeCompare(b.cust)||a.len.localeCompare(b.len)||a.sec-b.sec);
+};
+const renderRates = (item, quiet) => {
+  const g = itemRates(item), el = $("#rRates");
+  if (!g.length) { el.hidden = true; ratesOpen = ""; return; }
+  ratesOpen = item; el.hidden = false;
+  el.innerHTML = '<div class="row" style="align-items:center"><h3 style="font-size:20px">'+esc(item)+'</h3><button type="button" class="ghost" id="rRClose" style="flex:0 0 auto">Close</button></div><p class="meta">'+esc(reportData().label)+' · latest price to each party. Older prices are shown below it.</p>'
+    + '<div class="scroll"><table class="rt"><thead><tr><th>Party</th><th>Price</th><th>Pcs</th><th>Last sold</th></tr></thead><tbody>'
+    + g.map(x => '<tr><td>'+esc(x.cust)+' <span class="tag">'+esc(x.len)+'</span>'+(x.sec?'<span class="tag amber">Seconds</span>':'')+'</td><td>'+(x.rates.length?'<b>'+money(x.rates[0])+'</b>':'—')+(x.rates.length>1?'<div class="meta">'+x.rates.slice(1).map(money).join("<br>")+'</div>':'')+'</td><td>'+num(x.pcs)+'</td><td>'+(x.last?esc(x.last.split("-").reverse().join("/").replace(/^(\d+\/\d+)\/\d\d(\d\d)$/,"$1/$2")):'—')+'</td></tr>').join("")
+    + '</tbody></table></div>';
+  $("#rRClose").addEventListener("click", () => { ratesOpen = ""; el.hidden = true; });
+  if (!quiet) el.scrollIntoView({block:"start", behavior:"smooth"});
+};
+$("#rItem").addEventListener("click", e => { const tr = e.target.closest("[data-ritem]"); if (tr) renderRates(tr.dataset.ritem); });
+$("#rItem").addEventListener("keydown", e => { const tr = e.target.closest("[data-ritem]"); if (tr && e.key==="Enter") renderRates(tr.dataset.ritem); });
 /* one party: which dhotis they bought in the chosen period */
 let partyOpen = "";
 const renderParty = (party, quiet) => {
