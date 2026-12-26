@@ -1125,11 +1125,20 @@ const fixName = s => { let n = String(s||"").trim().replace(/\s+/g," ").replace(
 /* choosing an item bought before fills the form from its last purchase (owner, 25 Dec 2026). Pieces, date and bill no. are never filled.
    Only an empty box, or one the app itself filled, is changed: what the person typed stays. */
 const autoFill = (s, v) => { const el = $(s), a = el.dataset.auto; if (el.value && el.value !== a) return; el.value = v || el.dataset.base || ""; el.dataset.auto = el.value; };
+/* the purchase rate filled in is the one most pieces of the item were bought at, not the last one, so one wrong entry doesn't carry on (owner, 26 Dec 2026).
+   Equal pieces: the newer rate. No earlier purchase: 0, and the box stays empty. */
+const mainRate = id => {
+  const m = new Map();
+  buys.filter(b => b.itemId===id && !isBSmp(b) && Number(b.rate)>0).forEach(b => { const k = Number(b.rate), g = m.get(k) || {k, n:0, ts:0}; g.n += Number(b.qty||0); g.ts = Math.max(g.ts, b.ts||0); m.set(k, g); });
+  return ([...m.values()].sort((a,b) => b.n-a.n || b.ts-a.ts)[0] || {k:0}).k;
+};
 const buyFill = it => {
+  /* a rate typed for one item is not kept when another item is chosen */
+  const rt = $("#bRate"), rf = rt.dataset.typedFor; if (rf && rf !== (it ? it.id : "")) { rt.value = ""; delete rt.dataset.auto; delete rt.dataset.typedFor; }
   const l = it ? buys.filter(b => b.itemId===it.id).sort((a,b)=>(b.ts||0)-(a.ts||0)) : [], real = l.filter(b => !isBSmp(b)), last = real[0];
   const from = (real.find(b => wKey(b.supplier)!==NO_CODE) || l.find(b => wKey(b.supplier)!==NO_CODE) || {}).supplier;
   autoFill("#bSup", from); bSupShow();
-  autoFill("#bRate", bMode !== "sample" && last && Number(last.rate) ? String(last.rate) : "");
+  autoFill("#bRate", bMode !== "sample" && it && mainRate(it.id) ? String(mainRate(it.id)) : "");
   autoFill("#bRack", it && it.rack);
   return last;
 };
@@ -1138,7 +1147,7 @@ const reCase = (it, typed) => { const n = fixName(typed); return it && n !== it.
 const buyHint = () => {
   const fx = fixName($("#bItem").value), it = itemByName(fx) || itemByAlias($("#bItem").value);
   $("#bHint").textContent = !$("#bItem").value.trim() ? "" : it ? "Existing item " + it.name + " (No. " + no(it.id) + "), " + leftOf(it.id) + " in stock. Same QR as before." + (reCase(it, $("#bItem").value) ? " Its name will change to " + fx + " when you save." : "") : "New item, will be saved as " + fx + ". It will get its own QR code.";
-  const last = buyFill(it); if (last) $("#bHint").textContent += " Details filled from the last purchase (" + String(last.date||"").split("-").reverse().join("-") + "). Check the weaver and rate.";
+  const last = buyFill(it); if (last) $("#bHint").textContent += " Details filled from the last purchase (" + String(last.date||"").split("-").reverse().join("-") + ")" + (bMode !== "sample" && mainRate(it.id) ? ", rate " + money(mainRate(it.id)) + " is the price of most pieces" : "") + ". Check the weaver and rate.";
   if (it) { if (!$("#bLoom").dataset.typed) $("#bLoom").value = it.loom || ""; $("#bFab").value = it.fabric || ""; }
   else if ($("#bItem").value.trim() && !$("#bFab").dataset.typed) { $("#bFab").value = fabricGuess(fx); }
   if (!$("#bQual").dataset.typed) $("#bQual").value = it ? lastQual(it.id) : QUAL0;
@@ -1151,6 +1160,7 @@ $("#bQual").addEventListener("change", () => $("#bQual").dataset.typed = "1");
 $("#bItem").addEventListener("change", () => { delete $("#bLoom").dataset.typed; $("#bLoom").value = ""; buyHint(); });
 ["#bLen","#bLenO"].forEach(x => $(x).addEventListener("input", () => $("#bLen").dataset.typed = "1"));
 $("#bItem").addEventListener("input", buyHint);
+$("#bRate").addEventListener("input", () => { const it = itemByName(fixName($("#bItem").value)) || itemByAlias($("#bItem").value); if (it) $("#bRate").dataset.typedFor = it.id; else delete $("#bRate").dataset.typedFor; });
 let bMode = "buy";
 const setBMode = m => {
   bMode = m; const sm = m === "sample";
@@ -1202,7 +1212,7 @@ $("#buyForm").addEventListener("submit", async e => {
     if (labels > 0) { $("#itemDetail").innerHTML = ""; $("#itemDetail").hidden = true; $("#labelCard").innerHTML = labelHtml(it, labels, len, lotCode(code, bDay), $("#bQual").value); $("#labelCard").hidden = false; bindPdf(it, bid); $("#labelCard").scrollIntoView({block:"start",behavior:"smooth"}); }
     else $("#labelCard").hidden = true;
     ["#bItem","#bQty","#bRate","#bBill","#bRack","#bLoom","#bFab"].forEach(s=>$(s).value=""); lenSet("bLen", LEN0); $("#bQual").value = QUAL0; delete $("#bQual").dataset.typed; delete $("#bLen").dataset.typed; delete $("#bFab").dataset.typed; delete $("#bLoom").dataset.typed; delete $("#bLabels").dataset.typed; $("#bLabels").value = "";
-    ["#bRate","#bRack"].forEach(s => delete $(s).dataset.auto); $("#bSup").dataset.auto = $("#bSup").dataset.base = $("#bSup").value; /* the supplier stays for the next item of the same bill, unless that item has its own */
+    ["#bRate","#bRack"].forEach(s => delete $(s).dataset.auto); delete $("#bRate").dataset.typedFor; $("#bSup").dataset.auto = $("#bSup").dataset.base = $("#bSup").value; /* the supplier stays for the next item of the same bill, unless that item has its own */
     $("#bHint").textContent = "";
   } catch(err) { msg($("#buyMsg"), "Not saved. Check your connection and try again.", false); }
   if (btn) btn.disabled = false;
