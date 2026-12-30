@@ -545,12 +545,27 @@ const suggest = (input, source, onPick) => {
 /* weaver / supplier codes: one saved record per name (W01, W02…), made the first time the name is entered and never reused.
    Kept in the sales collection as kind "weaver" (like defects), so the Firestore rules need no change. */
 const wKey = s => String(s||"").toUpperCase().replace(/[^\p{L}\p{M}\p{N}]+/gu,"");
-const NO_CODE = "OPENINGSTOCK";
-const wByName = n => { const k = wKey(n); return k ? weavers.find(w => wKey(w.name)===k) : null; };
+const NO_CODE = "OPENINGSTOCK", OPENING = "Opening stock";
+/* staff type "op" for opening stock (owner, 30 Dec 2026): these always mean Opening stock, never a weaver */
+const isOp = n => /^(OP|OPSTOCK|OPSTK|OPENING|OPENSTOCK|OPENINGSTK|OPENINGSTOCKS)$/.test(wKey(n));
+const wByName = n => { const k = wKey(n); return k && k !== NO_CODE ? weavers.find(w => wKey(w.name)===k) : null; };
 const wByCode = c => { const m = String(c||"").trim().match(/^w\s*-?\s*0*(\d+?)(?:\s*-?\s*\d{2}[a-l]\d)?$/i); return m ? weavers.find(w => Number(w.code.slice(1))===Number(m[1])) || null : undefined; };
 const codeOf = n => (wByName(n)||{}).code || "";
 /* what was typed -> the saved name: a code gives its weaver, a known name gives its saved spelling; null = a code nobody has */
-const supName = v => { const t = String(v||"").trim().replace(/\s+/g," "), c = wByCode(t); if (c === null) return null; if (c) return c.name; const w = wByName(t); if (w) return w.name; const b = buys.find(x => wKey(x.supplier)===wKey(t)); return b ? String(b.supplier).trim() : t; };
+const supName = v => { const t = String(v||"").trim().replace(/\s+/g," "), c = wByCode(t); if (c === null) return null; if (isOp(t) || (c && isOp(c.name))) return OPENING; if (c) return c.name; const w = wByName(t); if (w) return w.name; const b = buys.find(x => wKey(x.supplier)===wKey(t)); return b ? String(b.supplier).trim() : t; };
+/* entries already saved under "op" are corrected by themselves. The code that "op" had got is kept, now meaning Opening stock,
+   so it is never given to a real weaver and stickers carrying it still read right */
+let opBusy = false;
+const opFix = async () => {
+  if (opBusy || !db || !navigator.onLine) return;
+  const b = buys.filter(x => isOp(x.supplier)), d = defects.filter(x => isOp(x.supplier)), w = weavers.filter(x => isOp(x.name)); if (!b.length && !d.length && !w.length) return;
+  opBusy = true;
+  const ops = [...b.map(x => ["buys/"+x.id, {supplier: OPENING}]), ...d.map(x => ["sales/"+x.id, {supplier: OPENING}]), ...w.map(x => ["sales/"+x.id, {name: OPENING}])];
+  try { for (let i=0;i<ops.length;i+=400) { const t = db.batch(); ops.slice(i,i+400).forEach(([k,v]) => t.update(db.doc(k), v)); await t.commit(); }
+    if (b.length || d.length) addLog("edit", "Supplier \"op\" changed to Opening stock", [...b, ...d].map(x => x.item + " · " + num(x.kind === "defect" ? x.dq : x.qty) + " pcs"));
+    opBusy = false; }
+  catch(e) { setTimeout(() => opBusy = false, 60000); }
+};
 const newCode = () => "W" + String(weavers.reduce((m,w) => Math.max(m, Number(w.code.slice(1))||0), 0) + 1).padStart(2,"0");
 const ensureCode = async name => {
   if (!wKey(name) || wKey(name)===NO_CODE) return "";
@@ -727,7 +742,7 @@ $("#agList").addEventListener("click", e => { const b = e.target.closest("[data-
 const renderAll = () => {
   if (!$("#clrBox").hidden) clrRender();
   if (!allReady()) return;
-  fillLists(); renderToday(); renderBuys(); renderDefects(); renderStock(); renderDups(); renderAgain(); waitShow(); renderXlSum(); renderReport(); bkBtn(); buyHint(); bSupShow(); dfSupShow();
+  opFix(); fillLists(); renderToday(); renderBuys(); renderDefects(); renderStock(); renderDups(); renderAgain(); waitShow(); renderXlSum(); renderReport(); bkBtn(); buyHint(); bSupShow(); dfSupShow();
   if (bk && bk.rows) bk.rows.forEach(r => { const i = itemById(r.id); if (i) r.id = i.id; });
   if (current && itemById(current.id)) openItem(current.id, true);
   if (pending) { const p = pending; pending = null; openFromCode(p); }
@@ -898,7 +913,7 @@ window.addEventListener("storage", e => { if (e.key !== "mf.wait") return; try {
 const waitShow = () => {
   if (allReady()) unqMove();
   try { const t = localStorage.getItem("mf.wait"); if (t) wait = JSON.parse(t) || []; } catch {} /* another window may have added labels whose purchase reached this one only now */
-  if (allReady()) wait = wait.filter(w => itemById(w.itemId) && (!w.buyId || buys.some(b => b.id===w.buyId)));
+  if (allReady()) wait = wait.filter(w => itemById(w.itemId) && (!w.buyId || buys.some(b => b.id===w.buyId))).map(w => { const b = w.lot && w.buyId && buys.find(x => x.id===w.buyId); return b && wKey(b.supplier)===NO_CODE ? {...w, lot:""} : w; }); /* opening stock has no weaver code */
   const col = l => { const mine = inList(l), tot = mine.reduce((a,w) => a + Number(w.n||0), 0);
     return '<div class="wl" data-drop="'+l+'"><h3 style="font-size:18px;margin:0">List '+l+': '+num(tot)+(tot===1 ? ' label' : ' labels')+'</h3>'
       + (mine.length ? '<ul class="list">'+mine.map(w => waitLi(w, true)).join("")+'</ul>'+(blankText(tot) ? '<p style="font-weight:700;margin:8px 0">All together: '+blankText(tot)+'</p>' : '')+'<button type="button" data-waitgo="" data-l="'+l+'" style="width:100%">Print all '+num(tot)+' of List '+l+'</button>'
@@ -2116,7 +2131,7 @@ const bSupShow = () => $("#bSupHint").textContent = supHint($("#bSup").value, tr
 ["input","change"].forEach(ev => { $("#bSup").addEventListener(ev, bSupShow); $("#dfSup").addEventListener(ev, dfSupShow); });
 document.querySelectorAll("[data-wvlist]").forEach(b => b.addEventListener("click", () => { show("defect"); $("#wvH").scrollIntoView({block:"start"}); }));
 /* a typed code turns into the name when leaving the box */
-["#bSup","#dfSup"].forEach(s => $(s).addEventListener("change", () => { const w = wByCode($(s).value); if (w && !(s==="#dfSup" && lotRead($(s).value))) $(s).value = w.name; }));
+["#bSup","#dfSup"].forEach(s => $(s).addEventListener("change", () => { if (isOp($(s).value)) { $(s).value = OPENING; bSupShow(); dfSupShow(); return; } const w = wByCode($(s).value); if (w && !(s==="#dfSup" && lotRead($(s).value))) $(s).value = w.name; }));
 
 /* bulk sale: customer once, scan every variety, then length and price for all, one save.
    The unfinished sale is kept on this phone (localStorage) so a call or a closed page doesn't lose it. */
