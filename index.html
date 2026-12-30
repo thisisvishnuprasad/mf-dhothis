@@ -547,9 +547,11 @@ const suggest = (input, source, onPick) => {
 const wKey = s => String(s||"").toUpperCase().replace(/[^\p{L}\p{M}\p{N}]+/gu,"");
 const NO_CODE = "OPENINGSTOCK", OPENING = "Opening stock";
 /* staff type "op" for opening stock (owner, 30 Dec 2026): these always mean Opening stock, never a weaver */
-const isOp = n => /^(OP|OPSTOCK|OPSTK|OPENING|OPENSTOCK|OPENINGSTK|OPENINGSTOCKS)$/.test(wKey(n));
+const isOp = n => wKey(n) !== NO_CODE && /^[O0]P(E?N|ENING|ENNING|NG)?(S|ST|STK|STCK|STOK|STOCK|STOCKS|BAL|BALANCE)?$/.test(wKey(n));
 const wByName = n => { const k = wKey(n); return k && k !== NO_CODE ? weavers.find(w => wKey(w.name)===k) : null; };
 const wByCode = c => { const m = String(c||"").trim().match(/^w\s*-?\s*0*(\d+?)(?:\s*-?\s*\d{2}[a-l]\d)?$/i); return m ? weavers.find(w => Number(w.code.slice(1))===Number(m[1])) || null : undefined; };
+/* the weavers people see: Opening stock is not one */
+const realWv = () => weavers.filter(w => wKey(w.name) !== NO_CODE && !isOp(w.name));
 const codeOf = n => (wByName(n)||{}).code || "";
 /* what was typed -> the saved name: a code gives its weaver, a known name gives its saved spelling; null = a code nobody has */
 const supName = v => { const t = String(v||"").trim().replace(/\s+/g," "), c = wByCode(t); if (c === null) return null; if (isOp(t) || (c && isOp(c.name))) return OPENING; if (c) return c.name; const w = wByName(t); if (w) return w.name; const b = buys.find(x => wKey(x.supplier)===wKey(t)); return b ? String(b.supplier).trim() : t; };
@@ -564,7 +566,7 @@ const opFix = async () => {
   try { for (let i=0;i<ops.length;i+=400) { const t = db.batch(); ops.slice(i,i+400).forEach(([k,v]) => t.update(db.doc(k), v)); await t.commit(); }
     if (b.length || d.length) addLog("edit", "Supplier \"op\" changed to Opening stock", [...b, ...d].map(x => x.item + " · " + num(x.kind === "defect" ? x.dq : x.qty) + " pcs"));
     opBusy = false; }
-  catch(e) { setTimeout(() => opBusy = false, 60000); }
+  catch(e) { $("#status").textContent = "Couldn't change \"op\" to Opening stock yet. It will try again in a minute."; setTimeout(() => { opBusy = false; opFix(); }, 60000); }
 };
 const newCode = () => "W" + String(weavers.reduce((m,w) => Math.max(m, Number(w.code.slice(1))||0), 0) + 1).padStart(2,"0");
 const ensureCode = async name => {
@@ -578,7 +580,7 @@ const ensureCode = async name => {
 /* names one or two letters apart, to catch a second spelling of the same weaver */
 const near = (a, b) => { if (Math.abs(a.length-b.length) > 2 || Math.min(a.length,b.length) < 4) return false; let p = [...Array(b.length+1).keys()];
   for (let i=1;i<=a.length;i++) { const c = [i]; for (let j=1;j<=b.length;j++) c[j] = Math.min(p[j]+1, c[j-1]+1, p[j-1]+(a[i-1]===b[j-1]?0:1)); p = c; } return p[b.length] <= (Math.min(a.length,b.length) < 7 ? 1 : 2); };
-const supSrc = () => uniqNames([...weavers.map(w=>w.name), ...buys.map(b=>b.supplier)]).map(s => ({label:s, key:codeOf(s), note:codeOf(s)}));
+const supSrc = () => uniqNames([...realWv().map(w=>w.name), ...buys.map(b=>b.supplier)]).map(s => ({label:s, key:codeOf(s), note:codeOf(s)}));
 const supHint = (v, making) => {
   const t = String(v||"").trim(); if (!t) return "";
   const n = supName(t); if (n === null) return "No weaver has the code " + t.toUpperCase() + ".";
@@ -1711,7 +1713,7 @@ const renderDefects = force => {
   const g = new Map(); defects.forEach(d => { const k = norm(d.supplier), x = g.get(k) || {n:d.supplier, q:0, w:0, b:0}; x.q += Number(d.dq||0); x.w += defWait(d); g.set(k, x); });
   g.forEach((x,k) => x.b = buys.filter(b => !isBSmp(b) && norm(b.supplier)===k).reduce((a,b)=>a+Number(b.qty||0),0));
   $("#dfSupT").innerHTML = '<thead><tr><th>Supplier</th><th>Defective</th><th>In shop</th><th>% of bought</th></tr></thead><tbody>' + (g.size ? [...g.values()].sort((a,b)=>b.q-a.q).map(x => '<tr><td>'+(codeOf(x.n)?'<b>'+codeOf(x.n)+'</b> ':'')+esc(x.n)+'</td><td>'+num(x.q)+'</td><td>'+num(x.w)+'</td><td>'+(x.b ? (x.q*100/x.b).toFixed(1)+'%' : '–')+'</td></tr>').join("") : '<tr><td colspan="4" class="meta">None yet.</td></tr>') + '</tbody>';
-  $("#wvT").innerHTML = '<thead><tr><th>Code</th><th>Name</th><th>Pcs entered</th></tr></thead><tbody>' + (weavers.length ? [...weavers].sort((a,b)=>Number(a.code.slice(1))-Number(b.code.slice(1))).map(v => '<tr><td><b>'+esc(v.code)+'</b></td><td>'+esc(v.name)+'</td><td>'+num(buys.filter(b => !isBSmp(b) && wKey(b.supplier)===wKey(v.name)).reduce((a,b)=>a+Number(b.qty||0),0))+'</td></tr>').join("") : '<tr><td colspan="3" class="meta">None yet. The first code is made when you save a purchase.</td></tr>') + '</tbody>';
+  $("#wvT").innerHTML = '<thead><tr><th>Code</th><th>Name</th><th>Pcs entered</th></tr></thead><tbody>' + (realWv().length ? realWv().sort((a,b)=>Number(a.code.slice(1))-Number(b.code.slice(1))).map(v => '<tr><td><b>'+esc(v.code)+'</b></td><td>'+esc(v.name)+'</td><td>'+num(buys.filter(b => !isBSmp(b) && wKey(b.supplier)===wKey(v.name)).reduce((a,b)=>a+Number(b.qty||0),0))+'</td></tr>').join("") : '<tr><td colspan="3" class="meta">None yet. The first code is made when you save a purchase.</td></tr>') + '</tbody>';
   const ps = $("#dpSup").value, sups = uniqNames([...g.values()].map(x => x.n)).sort((a,b)=>a.localeCompare(b));
   $("#dpSup").innerHTML = '<option value="">All (one sheet each)</option>' + sups.map(s => '<option'+(s===ps?' selected':'')+'>'+esc(s)+'</option>').join("");
   if (!force && $("#dfList [data-outform]")) return; /* don't wipe a form being filled */
@@ -1947,7 +1949,7 @@ const saveXl = async (label, box) => {
   add(S, "Sales", ["Date","Type","Item no","Item","Length","Sold as","Customer","Firm","Bill no","Qty","Rate","Amount","Cost value"]);
   add(T, "Stock", ["Item no","Item","Loom","Fabric","Other names","Rack","Min stock","Purchased","Samples received","Sold","Samples with parties","Defective out","Left","Left by length","Avg purchase rate","Stock value","Sales amount"]);
   add(DF, "Defective", ["Date","Item no","Item","Length","Weaver code","Supplier","Reason","Note","Pieces","Still in shop","Returned to supplier","Repaired","Sold as seconds","Thrown away","Cost per piece","Cost returned","Loss (thrown away)"]);
-  add([...weavers].sort((a,b)=>Number(a.code.slice(1))-Number(b.code.slice(1))).map(v => ({"Code":v.code,"Name":v.name})), "Weaver codes", ["Code","Name"]);
+  add(realWv().sort((a,b)=>Number(a.code.slice(1))-Number(b.code.slice(1))).map(v => ({"Code":v.code,"Name":v.name})), "Weaver codes", ["Code","Name"]);
   const buf = XLSX.write(wb, {bookType:"xlsx", type:"array"});
   try { await dl.save({filename:"MF DHOTHIS " + label + " " + today() + ".xlsx", data: new Blob([buf])}); msg(box, "Excel saved.", true); return true; }
   catch(e) { msg(box, "Couldn't save: " + (e.message||e.code||e), false); return false; }
