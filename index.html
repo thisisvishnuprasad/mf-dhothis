@@ -804,7 +804,7 @@ const defLabelsPdf = async (list, word) => {
   const doc = labelPages(all.length, f, (dc, i, x, y, w, h) => drawDefLabel(dc, all[i].d, word, all[i].q, x, y, w, h));
   await dl.save({filename: word + " labels " + (list.length===1 ? String(list[0].d.item).replace(/[^\w .-]/g,"") : today()) + ".pdf", data: doc.output("blob")});
   const per = f.rows ? f.rows*2 : f.across || 1, blank = (per - all.length % per) % per;
-  addLog("print", num(all.length) + " " + word + " labels, " + num(f.id==="a4" ? 0 : blank) + " blank (" + (list.length > 1 ? "mixed, " + list.length + " items" : "separate") + ")", list.map(x => x.d.item + ": " + num(x.n) + " labels"), {n: all.length, blank: f.id==="a4" ? 0 : blank, mixed: list.length > 1});
+  addLog("print", num(all.length) + " " + word + " labels, " + num(f.id==="a4" ? 0 : blank) + " blank (" + (list.length > 1 ? "mixed, " + list.length + " items" : "separate") + ")", list.map(x => x.d.item + ": " + num(x.n) + " labels"), {n: all.length, blank: f.id==="a4" ? 0 : blank, mixed: list.length > 1, per: f.id==="a4" ? 1 : f.rows ? f.rows*2 : f.across === 2 ? 2 : 1});
   return all.length + " " + word + (all.length===1 ? " label" : " labels") + " saved." + (f.id!=="a4" && blank ? " " + blank + (blank===1 ? " sticker" : " stickers") + " on the last page will come out blank." : "");
 };
 
@@ -958,7 +958,7 @@ const bindPdf = (it, buyId, mainT) => {
         let p = 0; for (const x of set) { const g = Math.min(to, p + x.n) - Math.max(from, p); p += x.n; if (g <= 0) continue; if (unq && x.buyId === unq.buyId) unqSave(null); const k = x.it.name + " " + x.len; job.got.set(k, (job.got.get(k)||0) + g); }
         const per = f.id === "a4" ? 24 : f.rows ? f.rows*2 : f.across === 2 ? 2 : 1; job.n += to - from; job.blank += (per - (to - from) % per) % per;
         const mixed = job.got.size > 1;
-        addLog("print", num(job.n) + " labels, " + num(job.blank) + " blank" + (mixed ? " (mixed, " + job.got.size + " items)" : " (separate)"), [...job.got].map(([k,g]) => k + ": " + num(g) + " labels"), {id: job.id, n: job.n, blank: job.blank, mixed}); }
+        addLog("print", num(job.n) + " labels, " + num(job.blank) + " blank" + (mixed ? " (mixed, " + job.got.size + " items)" : " (separate)"), [...job.got].map(([k,g]) => k + ": " + num(g) + " labels"), {id: job.id, n: job.n, blank: job.blank, mixed, per}); }
       if (to === all) { frozen = ex; const gone = new Set([mainT, ...ex.map(w => w.t)]), keep = cardRefresh; cardRefresh = () => {}; waitSave(wait.filter(w => !gone.has(w.t))); cardRefresh = keep; }
       upd();
       let at = 0; const more = {};
@@ -1035,8 +1035,10 @@ const logDelete = (col, r) => { if (r) addLog("delete", entryName(col, r), [entr
 const logEdit = (col, old, up) => { const l = old ? diffLines(old, up) : []; if (l.length) addLog("edit", entryName(col, old), l); };
 const renderHist = () => {
   const d = $("#hDate").value, t = $("#hType").value, day = logs.filter(x => !d || x.day === d), pr = day.filter(x => x.act === "print"), sum = (l,k) => l.reduce((a,x) => a + Number(x[k]||0), 0);
-  const mix = pr.filter(x => x.mixed), one = pr.filter(x => !x.mixed);
-  $("#hSum").textContent = pr.length ? num(sum(pr,"n")) + " labels printed, " + num(sum(pr,"blank")) + (sum(pr,"blank")===1 ? " sticker" : " stickers") + " blank. Separately: " + one.length + (one.length===1?" print, ":" prints, ") + num(sum(one,"blank")) + " blank. Mixed with other items: " + mix.length + (mix.length===1?" print, ":" prints, ") + num(sum(mix,"blank")) + " blank." : "No labels printed" + (d ? " on this date." : " yet.");
+  /* blank stickers if each day's labels had gone out as one mixed print (owner, 30 Dec 2026); older entries are from the 6-up shop roll */
+  const days = new Map(); pr.forEach(x => { const per = Number(x.per) || 6, k = x.day + "|" + per; days.set(k, {per, n: ((days.get(k)||{}).n || 0) + Number(x.n||0)}); });
+  const blank = sum(pr,"blank"), best = Math.min(blank, [...days.values()].reduce((a,v) => a + (v.per - v.n % v.per) % v.per, 0));
+  $("#hSum").textContent = pr.length ? num(sum(pr,"n")) + " labels printed. Blank: " + num(blank) + ". If mixed: " + num(best) + " blank." : "No labels printed" + (d ? " on this date." : " yet.");
   const l = day.filter(x => !t || x.act === t).sort((a,b) => b.ts - a.ts).slice(0,200), tag = {edit:["amber","Edited"], delete:["low","Deleted"], print:["smp", "Printed"], left:["low","Left out"]};
   $("#hList").innerHTML = l.length ? l.map(x => '<li style="display:block"><b>'+esc(x.title)+'</b> <span class="tag '+(tag[x.act]||[""])[0]+'">'+(tag[x.act]||["",x.act])[1]+'</span>'+(x.lines||[]).map(v => '<div>'+esc(v)+'</div>').join("")+'<div class="meta">'+esc(devWhen(x.ts))+(x.device ? ' · '+esc(x.device) : '')+(x.by ? ' · '+esc(x.by) : '')+'</div></li>').join("") : '<li><span class="meta">Nothing to show.</span></li>';
 };
