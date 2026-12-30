@@ -700,7 +700,7 @@ const fillLists = () => {
   rk.value = [...rk.options].some(o=>o.value===rv) ? rv : "";
 };
 $("#fFab").innerHTML = '<option value="">All</option>' + FABRICS.map(f=>'<option>'+f+'</option>').join("") + '<option value="-">Not set yet (incl. guessed)</option>';
-$("#bFab").innerHTML = '<option value="">Not set</option>' + FABRICS.map(f=>'<option>'+f+'</option>').join("");
+$("#bFab").innerHTML = '<option value="">Choose fabric</option>' + FABRICS.map(f=>'<option>'+f+'</option>').join("");
 
 /* what is running out: at or below the minimum, or less left than was sold in the last 30 days */
 const renderAgain = () => {
@@ -1378,7 +1378,7 @@ const buyHint = () => {
   const fx = fixName($("#bItem").value), it = itemByName(fx) || itemByAlias($("#bItem").value);
   $("#bHint").textContent = !$("#bItem").value.trim() ? "" : it ? "Existing item " + it.name + " (No. " + no(it.id) + "), " + leftOf(it.id) + " in stock. Same QR as before." + (reCase(it, $("#bItem").value) ? " Its name will change to " + fx + " when you save." : "") : "New item, will be saved as " + fx + ". It will get its own QR code.";
   const last = buyFill(it); if (last) $("#bHint").textContent += " Details filled from the last purchase (" + String(last.date||"").split("-").reverse().join("-") + ")" + (bMode !== "sample" && formRate(it) ? ", rate " + money(formRate(it)) + " is the price of most pieces" : "") + ". Check the weaver and rate.";
-  if (it) { if (!$("#bLoom").dataset.typed) $("#bLoom").value = it.loom || ""; $("#bFab").value = it.fabric || ""; }
+  if (it) { if (!$("#bLoom").dataset.typed) $("#bLoom").value = it.loom || ""; if (!$("#bFab").dataset.typed) $("#bFab").value = it.fabric || ""; }
   else if ($("#bItem").value.trim() && !$("#bFab").dataset.typed) { $("#bFab").value = fabricGuess(fx); }
   if (!$("#bQual").dataset.typed) $("#bQual").value = it ? (picked(it) ? qualOf(picked(it).last) : lastQual(it.id)) : QUAL0;
   if (!$("#bLen").dataset.typed) lenSet("bLen", last ? lenOf(last) : (it && it.len) || LEN0);
@@ -1389,7 +1389,7 @@ $("#bFab").addEventListener("change", () => $("#bFab").dataset.typed = "1");
 $("#bLoom").addEventListener("change", () => $("#bLoom").dataset.typed = "1");
 $("#bQual").addEventListener("change", () => $("#bQual").dataset.typed = "1");
 ["#bSup","#bLen","#bLenO","#bQual"].forEach(x => $(x).addEventListener("change", () => { if ($("#bItem").value.trim()) buyHint(); }));
-$("#bItem").addEventListener("change", () => { delete $("#bLoom").dataset.typed; $("#bLoom").value = ""; buyHint(); });
+$("#bItem").addEventListener("change", () => { delete $("#bLoom").dataset.typed; $("#bLoom").value = ""; delete $("#bFab").dataset.typed; $("#bFab").value = ""; buyHint(); });
 ["#bLen","#bLenO"].forEach(x => $(x).addEventListener("input", () => $("#bLen").dataset.typed = "1"));
 $("#bItem").addEventListener("input", buyHint);
 $("#bRate").addEventListener("input", () => { const it = itemByName(fixName($("#bItem").value)) || itemByAlias($("#bItem").value); if (it) $("#bRate").dataset.typedFor = it.id; else delete $("#bRate").dataset.typedFor; });
@@ -1417,6 +1417,8 @@ $("#buyForm").addEventListener("submit", async e => {
   const len = lenGet("bLen"); if (!len) return msg($("#buyMsg"), "Choose the length.", false);
   /* every item must be handloom or powerloom, so the HL and PL counts add up to the stock (owner, 25 Dec 2026) */
   if (!$("#bLoom").value && !loomFromName(fixName($("#bItem").value))) { msg($("#buyMsg"), "Choose Handloom or Powerloom. It can't be saved without it.", false); $("#bLoom").focus(); return; }
+  /* fabric must be set too (owner, 30 Dec 2026) */
+  if (!$("#bFab").value) { msg($("#buyMsg"), "Choose the fabric. It can't be saved without it.", false); $("#bFab").focus(); return; }
   const sup = supName($("#bSup").value); if (!sup) return msg($("#buyMsg"), sup === null ? "No weaver has that code. Type the weaver's name." : "Enter the weaver or supplier.", false);
   const btn = e.submitter; if (btn) btn.disabled = true;
   if (unq && !(await askLeft())) { if (btn) btn.disabled = false; return; }
