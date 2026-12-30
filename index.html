@@ -478,6 +478,24 @@ select[data-len]:disabled{opacity:1;color:var(--ink);-webkit-text-fill-color:var
 <div id="cam" hidden role="dialog" aria-label="QR scanner"><div class="frame"><video id="camVideo" playsinline muted></video></div><p id="camMsg">Point the camera at a QR label.</p><div id="camBulk" hidden><div><label for="cbQty">Pieces of</label><b id="cbName"></b></div><input id="cbQty" type="number" min="1" step="1" inputmode="numeric"><div class="meta" id="cbTot"></div></div><button class="ghost" id="camClose" type="button" style="color:#fff;border-color:#fff">Close</button></div>
 <datalist id="custList"></datalist><datalist id="supList"></datalist><datalist id="itemList"></datalist>
 
+<style>
+#tick{display:none;position:fixed;inset:0;margin:auto;width:min(270px,78vw);height:fit-content;padding:26px 20px 22px;border:0;border-radius:28px;background:var(--card);color:var(--ink);box-shadow:0 18px 60px rgba(0,0,0,.28);text-align:center;pointer-events:none;z-index:60;overflow:hidden}
+#tick.on{display:block;animation:tkIn .32s cubic-bezier(.2,1.4,.4,1) both}
+#tick.bye{animation:tkOut .22s ease-in both}
+#tick svg{display:block;width:92px;height:92px;margin:0 auto 12px;overflow:visible}
+#tick .ring{fill:none;stroke:var(--gold);stroke-width:3;transform-origin:50px 50px;animation:tkRing .7s .12s ease-out both}
+#tick .disc{fill:#1f8a5b;transform-origin:50px 50px;animation:tkDisc .38s cubic-bezier(.2,1.5,.4,1) both}
+#tick .mark{fill:none;stroke:#fff;stroke-width:8;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:62;stroke-dashoffset:0;animation:tkMark .32s .24s ease-out backwards}
+#tick b{display:block;font-size:20px;line-height:1.2}
+#tick span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;margin-top:6px;font-size:14px;line-height:1.35;color:var(--mute);overflow-wrap:anywhere}
+#tick span:empty{display:none}
+@keyframes tkIn{from{opacity:0;transform:scale(.8)}}
+@keyframes tkOut{to{opacity:0;transform:scale(.92)}}
+@keyframes tkDisc{from{transform:scale(0)}}
+@keyframes tkMark{from{stroke-dashoffset:62}}
+@keyframes tkRing{from{opacity:1;transform:scale(.8)}to{opacity:0;transform:scale(1.4)}}
+</style>
+<div id="tick" popover="manual" role="status"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ring" cx="50" cy="50" r="44" opacity="0"/><circle class="disc" cx="50" cy="50" r="42"/><path class="mark" d="M31 51.5L44.5 65L70 37.5"/></svg><b></b><span></span></div>
 <dialog id="relab" aria-label="Print labels again"></dialog>
 <dialog id="askQty" aria-label="Check the quantity"></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
@@ -506,7 +524,19 @@ const money = n => "₹" + Number(n||0).toLocaleString("en-IN",{maximumFractionD
 const num = n => Number(n||0).toLocaleString("en-IN");
 const no = id => String(id).replace("item-","");
 const norm = s => String(s||"").trim().replace(/\s+/g," ").toUpperCase();
-const msg = (el, text, ok) => { el.innerHTML = '<div class="msg '+(ok?"ok":"bad")+'"></div>'; el.firstChild.textContent = text; };
+const msg = (el, text, ok) => { el.innerHTML = '<div class="msg '+(ok?"ok":"bad")+'"></div>'; el.firstChild.textContent = text; if (ok === true) tick(tickWord(text), text); };
+/* the tick that pops up after something is really saved, then goes by itself (owner, 30 Dec 2026).
+   msg(…, true) shows it; msg(…, "info") is a green note without a tick. It never takes the focus or blocks a tap. */
+const tickWord = t => ([[/^(Saved: |Bulk sale saved)/,"Sale saved"],[/^Sample return/,"Sample return saved"],[/^Sample /,"Sample saved"],[/^Return saved/,"Return saved"],[/^(Added to |New item saved)/,"Purchase saved"],[/^Undone/,"Undone"],[/^Combined/,"Combined"],[/entries cleared/,"Cleared"],[/^(Excel|Report|List) saved|labels? saved/,"Downloaded"],[/ marked as defective/,"Defective saved"],[/^(Saved\.|Name saved)/,"Saved"],[/^(Item changed|Changed|Moved to|Name corrected|Purchase corrected|Bulk sale corrected)/,"Updated"]].find(([r]) => r.test(t)) || [0,"Done"])[1];
+let tickT = 0;
+const tick = (word, text) => { try {
+  const el = document.getElementById("tick"), sub = String(text||"").split(/\. (?=\D)/)[0].replace(/\.$/,"").replace(/^(Saved|Bulk sale saved|Sample saved|Return saved|Sample return saved): /,"");
+  clearTimeout(tickT); if (el.hidePopover && el.matches(":popover-open")) el.hidePopover(); el.classList.remove("on","bye"); void el.offsetWidth;
+  el.querySelector("b").textContent = word; el.querySelector("span").textContent = sub.length > 22 ? sub : "";
+  if (el.showPopover) el.showPopover(); /* above open windows too */
+  el.classList.add("on");
+  tickT = setTimeout(() => { el.classList.add("bye"); tickT = setTimeout(() => { el.classList.remove("on","bye"); if (el.hidePopover && el.matches(":popover-open")) el.hidePopover(); }, 220); }, 1400);
+} catch {} };
 const smallBtn = 'style="min-height:34px;padding:4px 10px;font-size:14px;margin-top:4px"';
 
 let db = null, items = [], buys = [], sales = [], defects = [], weavers = [], current = null, pending = null, mode = "sale";
@@ -1170,7 +1200,7 @@ $("#find").addEventListener("keydown", e => { if (e.key==="Enter" && !document.q
 
 const readPhoto = async (e, out, use) => {
   const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
-  msg(out, "Reading the QR…", true);
+  msg(out, "Reading the QR…", "info");
   try {
     const img = await createImageBitmap(f);
     let code = null;
@@ -1222,7 +1252,7 @@ $("#sellForm").addEventListener("submit", async e => {
 });
 
 const armDelete = async (b, path) => {
-  if (b.dataset.armed) { b.disabled = true; try { const s = path.startsWith("sales/") && sales.find(x => "sales/"+x.id === path); if (s && s.defId && defects.some(d => d.id===s.defId)) await undoPart(s.defId, s.id); else { const [col, id] = path.split("/"), r = col === "buys" ? buys.find(x => x.id===id) : col === "items" ? itemById(id) : sales.find(x => x.id===id) || defects.find(x => x.id===id); await db.doc(path).delete(); logDelete(col, r); } } catch(err) { b.disabled=false; b.textContent="Failed"; } }
+  if (b.dataset.armed) { b.disabled = true; try { const s = path.startsWith("sales/") && sales.find(x => "sales/"+x.id === path); if (s && s.defId && defects.some(d => d.id===s.defId)) await undoPart(s.defId, s.id); else { const [col, id] = path.split("/"), r = col === "buys" ? buys.find(x => x.id===id) : col === "items" ? itemById(id) : sales.find(x => x.id===id) || defects.find(x => x.id===id); await db.doc(path).delete(); logDelete(col, r); } tick("Deleted"); } catch(err) { b.disabled=false; b.textContent="Failed"; } }
   else { b.dataset.armed = "1"; b.textContent = "Tap again"; b.className = "red"; }
 };
 
@@ -1632,7 +1662,7 @@ const bindEdit = it => {
   $("#eAl").addEventListener("click", async e => { const b = e.target.closest("[data-alias-del]"); if (!b) return;
     if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Tap again"; b.className = "red"; return; }
     const cur = itemById(it.id) || it, al = aliasesOf(cur).filter((_,k) => k !== +b.dataset.aliasDel);
-    try { await db.doc("items/"+it.id).update({aliases: al}); openDetail(it.id, true); } catch(err) { b.textContent = "Failed"; } });
+    try { await db.doc("items/"+it.id).update({aliases: al}); openDetail(it.id, true); tick("Removed"); } catch(err) { b.textContent = "Failed"; } });
 };
 let detailId = null;
 const openDetail = (itemId, quiet) => {
@@ -1754,7 +1784,7 @@ const openDefect = (id, sec) => {
   if (wt) {
     /* a scan goes straight to the seconds sale; the count is left empty so all waiting pieces aren't sold by mistake */
     openSettle(d, "seconds"); $("#dfMsg").innerHTML = ""; $("#oQ").value = "";
-    msg($("#oMsg"), (sec ? "SECONDS" : "DEFECTIVE") + " piece (" + d.reason + "). Selling as seconds: enter the pieces, seconds rate and customer. If it's not a sale, change \u201cWhat happened?\u201d.", true);
+    msg($("#oMsg"), (sec ? "SECONDS" : "DEFECTIVE") + " piece (" + d.reason + "). Selling as seconds: enter the pieces, seconds rate and customer. If it's not a sale, change \u201cWhat happened?\u201d.", "info");
     $('#dfList [data-df="'+d.id+'"]').scrollIntoView({block:"start"}); setTimeout(() => { const q = $("#oQ"); if (q) q.focus({preventScroll:true}); }, 300); return;
   }
   renderDefects(true);
@@ -2165,7 +2195,7 @@ const bkTop = () => $("#bulk").scrollIntoView({block:"start"});
 /* short beep; high = added, low = not added */
 let bkAc = null;
 const bkBeep = ok => { try { bkAc = bkAc || new (window.AudioContext || window.webkitAudioContext)(); bkAc.resume(); const o = bkAc.createOscillator(), g = bkAc.createGain(); o.frequency.value = ok ? 1100 : 300; g.gain.value = 0.15; o.connect(g); g.connect(bkAc.destination); o.start(); o.stop(bkAc.currentTime + (ok ? 0.09 : 0.3)); } catch {} if (navigator.vibrate) navigator.vibrate(ok ? 60 : [90,60,90]); };
-const bkNote = (text, ok) => { $("#camMsg").textContent = text; msg($("#bkScanMsg"), text, ok); };
+const bkNote = (text, ok) => { $("#camMsg").textContent = text; msg($("#bkScanMsg"), text, ok && "info"); };
 /* add one piece of an item. A second scan adds 1, but never changes a count typed by hand */
 const bkAdd = id => {
   const it = itemById(id); if (!it) { bkBeep(false); bkNote("Item not found. Add it in Purchase first.", false); return; } id = it.id;
@@ -2270,11 +2300,11 @@ $("#bulk").addEventListener("click", e => {
 $("#bkLenGo").addEventListener("click", () => {
   const l = lenGet("bkAllLen"); if (!l) return msg($("#bkAllMsg"), "Choose the length first.", false); let n = 0, skip = 0;
   bk.rows.forEach(r => { if (r.len === l) return; if (availOf(r.id, l) > 0) { r.len = l; bkPrice(r); n++; } else skip++; });
-  bkFinal(); bkKeep(); msg($("#bkAllMsg"), l + " set on " + bkSay(n) + "." + (skip ? " " + bkSay(skip) + " left as before: no " + l + " in stock." : ""), !skip);
+  bkFinal(); bkKeep(); msg($("#bkAllMsg"), l + " set on " + bkSay(n) + "." + (skip ? " " + bkSay(skip) + " left as before: no " + l + " in stock." : ""), !skip && "info");
 });
 const bkAllRate = all => {
   const v = $("#bkAllRate").value; if (v === "" || !(Number(v) >= 0)) return msg($("#bkAllMsg"), "Type the price first.", false); let n = 0;
-  bk.rows.forEach(r => { if (all || r.rate === "") { r.rate = Number(v); r.auto = false; n++; } }); bkFinal(); bkKeep(); msg($("#bkAllMsg"), money(v) + " set on " + bkSay(n) + ".", true);
+  bk.rows.forEach(r => { if (all || r.rate === "") { r.rate = Number(v); r.auto = false; n++; } }); bkFinal(); bkKeep(); msg($("#bkAllMsg"), money(v) + " set on " + bkSay(n) + ".", "info");
 };
 $("#bkRateEmpty").addEventListener("click", () => bkAllRate(false)); $("#bkRateAll").addEventListener("click", () => bkAllRate(true));
 $("#bkDrop").addEventListener("click", e => { const b = e.currentTarget; if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Tap again to throw away this list"; setTimeout(() => { delete b.dataset.armed; b.textContent = "Cancel this bulk sale"; }, 4000); return; } delete b.dataset.armed; b.textContent = "Cancel this bulk sale"; bk = null; bkKeep(); bkShow(false); });
@@ -2291,7 +2321,7 @@ $("#bkSave").addEventListener("click", async () => {
     const how = await Promise.race([b.commit().then(() => "ok"), new Promise(r => setTimeout(() => r("wait"), 12000))]);
     try { localStorage.setItem("mf.firm", bk.firm); } catch {}
     bk = null; bkKeep(); bkShow(false);
-    msg($("#scanMsg"), "Bulk sale saved: " + bkSay(done.v) + ", " + num(done.p) + " pcs to " + done.cust + " (" + money(done.a) + ")." + (how === "wait" ? " The internet is slow or off. It is kept on this phone and will go up by itself, so don't enter it again. Keep the page open until the internet is back." : ""), true);
+    msg($("#scanMsg"), "Bulk sale saved: " + bkSay(done.v) + ", " + num(done.p) + " pcs to " + done.cust + " (" + money(done.a) + ")." + (how === "wait" ? " The internet is slow or off. It is kept on this phone and will go up by itself, so don't enter it again. Keep the page open until the internet is back." : ""), how === "wait" ? "info" : true);
     $("#scanMsg").scrollIntoView({block:"center"});
   } catch(err) { delete bk.save; bkKeep(); msg($("#bkMsg"), "Not saved. Your list is safe. Check the connection and tap Save again.", false); $("#bkMsg").scrollIntoView({block:"center"}); }
   bkBusy = false; $("#bkSave").disabled = false; $("#bkSave").textContent = "Save all";
@@ -2330,7 +2360,7 @@ document.addEventListener("click", e => {
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-delbulk]"); if (!b || !db) return; const l = sales.filter(s => s.bulk === b.dataset.delbulk);
   if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Tap again to delete " + l.length; b.className = "red"; return; }
-  b.disabled = true; try { const x = db.batch(); l.forEach(s => x.delete(db.doc("sales/"+s.id))); await x.commit(); if (l.length) addLog("delete", "Bulk sale: " + l[0].customer, l.map(s => s.item + " · " + entryLine("sales", s))); } catch(err) { b.disabled = false; b.textContent = "Failed"; }
+  b.disabled = true; try { const x = db.batch(); l.forEach(s => x.delete(db.doc("sales/"+s.id))); await x.commit(); if (l.length) addLog("delete", "Bulk sale: " + l[0].customer, l.map(s => s.item + " · " + entryLine("sales", s))); tick("Deleted"); } catch(err) { b.disabled = false; b.textContent = "Failed"; }
 });
 bkBtn();
 
