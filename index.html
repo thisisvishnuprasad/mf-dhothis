@@ -534,7 +534,7 @@ const tick = (word, text) => { try {
   clearTimeout(tickT); if (el.hidePopover && el.matches(":popover-open")) el.hidePopover(); el.classList.remove("on","bye"); void el.offsetWidth;
   el.querySelector("b").textContent = word; el.querySelector("span").textContent = sub.length > 22 ? sub : "";
   if (el.showPopover) el.showPopover(); /* above open windows too */
-  el.classList.add("on");
+  el.classList.add("on"); ting();
   tickT = setTimeout(() => { el.classList.add("bye"); tickT = setTimeout(() => { el.classList.remove("on","bye"); if (el.hidePopover && el.matches(":popover-open")) el.hidePopover(); }, 220); }, 1400);
 } catch {} };
 const smallBtn = 'style="min-height:34px;padding:4px 10px;font-size:14px;margin-top:4px"';
@@ -2194,6 +2194,16 @@ const bkShow = (open, step) => {
 const bkTop = () => $("#bulk").scrollIntoView({block:"start"});
 /* short beep; high = added, low = not added */
 let bkAc = null;
+/* the small "ting" with the tick. Phones only allow sound after a tap, so every tap wakes the sound up */
+const acWake = () => { try { bkAc = bkAc || new (window.AudioContext || window.webkitAudioContext)(); if (bkAc.state !== "running") bkAc.resume().catch(() => {}); } catch {} };
+["pointerup","keydown"].forEach(n => document.addEventListener(n, acWake, {capture:true, passive:true}));
+const ting = async () => { try {
+  const asked = Date.now(); acWake(); if (bkAc.state !== "running") await bkAc.resume(); if (Date.now() - asked > 500) return; /* too late, the tick is going */
+  const t = bkAc.currentTime + 0.1;
+  [[1568,0,0.16,0.35],[2349,0.08,0.2,0.6],[4698,0.08,0.05,0.3]].forEach(([f,at,vol,len]) => {
+    const o = bkAc.createOscillator(), g = bkAc.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0.0001, t+at); g.gain.exponentialRampToValueAtTime(vol, t+at+0.008); g.gain.exponentialRampToValueAtTime(0.0001, t+at+len);
+    o.connect(g); g.connect(bkAc.destination); o.start(t+at); o.stop(t+at+len+0.02); });
+} catch {} };
 const bkBeep = ok => { try { bkAc = bkAc || new (window.AudioContext || window.webkitAudioContext)(); bkAc.resume(); const o = bkAc.createOscillator(), g = bkAc.createGain(); o.frequency.value = ok ? 1100 : 300; g.gain.value = 0.15; o.connect(g); g.connect(bkAc.destination); o.start(); o.stop(bkAc.currentTime + (ok ? 0.09 : 0.3)); } catch {} if (navigator.vibrate) navigator.vibrate(ok ? 60 : [90,60,90]); };
 const bkNote = (text, ok) => { $("#camMsg").textContent = text; msg($("#bkScanMsg"), text, ok && "info"); };
 /* add one piece of an item. A second scan adds 1, but never changes a count typed by hand */
