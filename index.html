@@ -377,7 +377,7 @@ select[data-len]:disabled{opacity:1;color:var(--ink);-webkit-text-fill-color:var
 <div class="full"><label for="dfItem">Item name or number</label><input id="dfItem" autocomplete="off" required><div class="meta" id="dfHint" style="margin-top:4px"></div></div>
 <div><label for="dfQty">Defective pieces</label><input id="dfQty" type="number" min="1" step="1" inputmode="numeric" required></div>
 <div data-lenbox="dfLen"></div>
-<div><label for="dfWhy">Reason</label><select id="dfWhy"><option>Stain</option><option>Tear or hole</option><option>Weaving fault</option><option>Wrong border or design</option><option>Wrong size</option><option>Other</option></select></div>
+<div><label for="dfWhy">Reason</label><select id="dfWhy"><option>Stain</option><option>Tear or hole</option><option>Weaving fault</option><option>Wrong border or design</option><option>Wrong size</option><option value="Other">Other (type the mistake)</option></select><div id="dfWhyW" hidden style="margin-top:8px"><label for="dfWhyO">What is the mistake?</label><input id="dfWhyO" autocomplete="off" maxlength="40" placeholder="e.g. Zari thread loose"></div></div>
 <div class="full"><label for="dfAt">Where are the pieces now?</label><select id="dfAt"><option value="shop">Still in shop</option><option value="supplier">Returned to supplier or weaver</option></select></div>
 <div class="full"><label for="dfSup">Weaver code on the label (or name)</label><input id="dfSup" autocomplete="off" placeholder="e.g. W07-24L6 or W07" required><div class="meta" id="dfSupHint" style="margin-top:4px"></div></div>
 <div><label for="dfDate">Date</label><input id="dfDate" type="date" required></div>
@@ -855,7 +855,12 @@ const drawDefLabel = (doc, d, word, q, x, y, w, h) => {
   const lh = fs*0.3528*1.15; lines = lines.slice(0,2); doc.text(lines, tx, qy + lh*0.8);
   const small = (t, ty) => { doc.setFont("helvetica","normal"); let z = 6.5*k; doc.setFontSize(z); while (doc.getTextWidth(t) > tw && z > 4) { z -= 0.25; doc.setFontSize(z); } doc.text(t, tx, ty); };
   const b = qy + size - 0.3, st = 2.9*k;
-  small(String(d.reason||""), b - st*2); small("No. " + no(d.itemId) + "  " + lenOf(d).toUpperCase() + (d.lot || codeOf(d.supplier) ? "  " + (d.lot || codeOf(d.supplier)) : ""), b - st); small(String(d.date||"").split("-").reverse().join("-"), b);
+  const why = String(d.reason||""), top = qy + lh*(lines.length - 0.2) + 0.6, room = b - st*2 - top; let wz = 6.5*k, wl;
+  doc.setFont("helvetica","normal");
+  for (;;) { doc.setFontSize(wz); wl = doc.splitTextToSize(why, tw); if (wl.length < 2 || (wl.length === 2 && room >= wz*0.3528*1.95) || wz <= 4.5) break; wz -= 0.25; }
+  const wm = room >= wz*0.3528*1.95 ? 2 : 1; if (wl.length > wm) { wl = wl.slice(0, wm); let t = wl[wm-1]; while (t && doc.getTextWidth(t + "...") > tw) t = t.slice(0,-1); wl[wm-1] = t.trim() + "..."; }
+  wl.forEach((t, n) => doc.text(t, tx, b - st*2 - (wl.length-1-n)*wz*0.3528*1.12));
+  small("No. " + no(d.itemId) + "  " + lenOf(d).toUpperCase() + (d.lot || codeOf(d.supplier) ? "  " + (d.lot || codeOf(d.supplier)) : ""), b - st); small(String(d.date||"").split("-").reverse().join("-"), b);
 };
 /* list = [{d, n}], word = DISCOUNT PIECE (defective pieces) or SECONDS */
 const defLabelsPdf = async (list, word) => {
@@ -1699,6 +1704,10 @@ const dfSet = () => {
 };
 suggest($("#dfItem"), () => items.map(i => ({label:i.name, note: num(leftOf(i.id)) + " in stock"})), () => setTimeout(dfSet, 0));
 suggest($("#dfSup"), supSrc);
+/* reason "Other": show a box to type the mistake; what is typed is saved as the reason */
+const whyBox = (sel, wrap, inp) => { const on = $(sel).value==="Other"; $(wrap).hidden = !on; return on ? $(inp) : null; };
+const whyGet = (sel, inp) => $(sel).value==="Other" ? $(inp).value.trim().replace(/\s+/g," ") : $(sel).value;
+$("#dfWhy").addEventListener("change", () => { const i = whyBox("#dfWhy","#dfWhyW","#dfWhyO"); if (i) i.focus(); });
 ["input","change"].forEach(ev => $("#dfItem").addEventListener(ev, dfSet));
 ["#dfLen","#dfLenO"].forEach(x => $(x).addEventListener("input", () => $("#dfLen").dataset.typed = "1"));
 $("#dfSup").addEventListener("input", () => $("#dfSup").dataset.typed = "1");
@@ -1712,13 +1721,14 @@ $("#dfForm").addEventListener("submit", async e => {
   if (!sup) return msg($("#dfMsg"), sup === null ? "No weaver has that code. Check the label again." : "Enter the weaver code or name.", false);
   if (q > leftOf(it.id)) return msg($("#dfMsg"), "Only " + leftOf(it.id) + " in stock for " + it.name + ". If a customer sent the piece back, save the Return first.", false);
   if (!len) return msg($("#dfMsg"), "Choose the length.", false);
+  const why = whyGet("#dfWhy","#dfWhyO"); if (!why) { $("#dfWhyO").focus(); return msg($("#dfMsg"), "Type what the mistake is.", false); }
   if (q > availOf(it.id, len)) return msg($("#dfMsg"), "Only " + availOf(it.id, len) + " of " + len + " in stock for " + it.name + ". Check the length and the count.", false);
   const b = lastBuy(it.id, sup, len);
   const ts = Date.now(), id = "d" + ts + Math.random().toString(36).slice(2,6), btn = e.submitter; if (btn) btn.disabled = true;
   try {
-    const rec = {id, kind:"defect", itemId: it.id, item: it.name, supplier: sup, lot: lot ? lot.code : "", reason: $("#dfWhy").value, note: $("#dfNote").value.trim(), dq: q, qty: q, rate: 0, len, buyRate: b ? Number(b.rate||0) : Math.round(avgLen(it.id, len)*100)/100, customer: "", parts: $("#dfAt").value==="supplier" ? [{id: "p"+id, t:"supplier", q, date: $("#dfDate").value, note: $("#dfNote").value.trim()}] : [], date: $("#dfDate").value, ts};
+    const rec = {id, kind:"defect", itemId: it.id, item: it.name, supplier: sup, lot: lot ? lot.code : "", reason: why, note: $("#dfNote").value.trim(), dq: q, qty: q, rate: 0, len, buyRate: b ? Number(b.rate||0) : Math.round(avgLen(it.id, len)*100)/100, customer: "", parts: $("#dfAt").value==="supplier" ? [{id: "p"+id, t:"supplier", q, date: $("#dfDate").value, note: $("#dfNote").value.trim()}] : [], date: $("#dfDate").value, ts};
     await db.doc("sales/"+id).set(rec);
-    ["#dfItem","#dfQty","#dfSup","#dfNote"].forEach(s => $(s).value = ""); lenFull("dfLen"); lenSet("dfLen", ""); delete $("#dfLen").dataset.typed; delete $("#dfSup").dataset.typed; $("#dfHint").textContent = ""; $("#dfSupHint").textContent = "";
+    ["#dfItem","#dfQty","#dfSup","#dfNote","#dfWhyO"].forEach(s => $(s).value = ""); lenFull("dfLen"); lenSet("dfLen", ""); delete $("#dfLen").dataset.typed; delete $("#dfSup").dataset.typed; $("#dfHint").textContent = ""; $("#dfSupHint").textContent = "";
     msg($("#dfMsg"), q + " × " + it.name + " " + len + " marked as defective and taken out of stock. " + (rec.parts.length ? "Returned to " + sup + "." : "Still in shop."), true);
     $("#dfAt").value = "shop"; if (rec.parts.length) { if (btn) btn.disabled = false; return; }
     const pb = document.createElement("button"); pb.type = "button"; pb.style.cssText = "width:100%;margin-top:8px"; pb.textContent = "Print " + q + " DISCOUNT PIECE label" + (q===1 ? "" : "s"); $("#dfMsg").append(pb);
@@ -1814,17 +1824,17 @@ const defMove = (d, to, len, q, parts, sup) => {
   return {up, linked: sales.filter(s => s.defId===d.id)};
 };
 const openDefEdit = d => {
-  renderDefects(true); const box = $('#dfList [data-df="'+d.id+'"]'), back = partSum(d,"supplier") > 0, whys = [...$("#dfWhy").options].map(o => o.value);
-  if (d.reason && !whys.includes(d.reason)) whys.push(d.reason);
+  renderDefects(true); const box = $('#dfList [data-df="'+d.id+'"]'), back = partSum(d,"supplier") > 0, whys = [...$("#dfWhy").options], own = d.reason && !whys.some(o => o.value===d.reason) ? d.reason : "", why0 = own ? "Other" : d.reason;
   box.innerHTML = '<form class="grid" style="grid-column:1/-1;width:100%" data-outform><div class="full"><b>'+esc(d.item)+'</b> <span class="meta">Edit defective entry</span></div>'
     + '<div class="full"><label for="xI">Item</label><input id="xI" autocomplete="off" required value="'+esc(d.item)+'"><div class="meta" id="xIH" style="margin-top:4px"></div></div>'
     + '<div><label for="xQ">Defective pieces</label><input id="xQ" type="number" min="1" step="1" inputmode="numeric" required value="'+esc(d.dq)+'"></div>'
     + '<div>'+lenHtml("xLen", lenOf(d), true)+'</div>'
-    + '<div><label for="xW">Reason</label><select id="xW">'+whys.map(w => '<option'+(w===d.reason?' selected':'')+'>'+esc(w)+'</option>').join("")+'</select></div>'
+    + '<div><label for="xW">Reason</label><select id="xW">'+whys.map(o => '<option value="'+esc(o.value)+'"'+(o.value===why0?' selected':'')+'>'+esc(o.textContent)+'</option>').join("")+'</select><div id="xWW" hidden style="margin-top:8px"><label for="xWO">What is the mistake?</label><input id="xWO" autocomplete="off" maxlength="40" value="'+esc(own)+'"></div></div>'
     + '<div class="full"><label for="xS">Supplier or weaver</label><input id="xS" autocomplete="off" required value="'+esc(d.supplier)+'">'+(back?'<div class="meta">Changing the name also moves the returned pieces to that supplier.</div>':'')+'</div>'
     + '<div><label for="xD">Date</label><input id="xD" type="date" required value="'+esc(d.date)+'"></div><div><label for="xN">Note (optional)</label><input id="xN" autocomplete="off" value="'+esc(d.note||"")+'"></div>'
     + '<div class="full row"><button type="submit">Save changes</button><button type="button" class="ghost" id="xX">Cancel</button></div><div class="full" id="xMsg"></div></form>';
   suggest($("#xS"), supSrc);
+  whyBox("#xW","#xWW","#xWO"); $("#xW").addEventListener("change", () => { const i = whyBox("#xW","#xWW","#xWO"); if (i) i.focus(); });
   const xTo = () => norm($("#xI").value)===norm(d.item) ? itemById(d.itemId) : itemTyped($("#xI").value);
   const xHint = () => { const it = xTo(), v = $("#xI").value.trim(), n = sales.filter(s => s.defId===d.id).length; if (it && it.id===d.itemId) { $("#xIH").textContent = ""; return; }
     if (!it) { $("#xIH").textContent = v ? "Pick the right item from the list." : ""; return; } if (onlyLen(it.id)) lenSet("xLen", onlyLen(it.id));
@@ -1837,6 +1847,8 @@ const openDefEdit = d => {
     const q = parseInt($("#xQ").value,10), done = Number(cur.dq) - defWait(cur), more = q - Number(cur.dq), sup = $("#xS").value.trim() === cur.supplier ? cur.supplier : supName($("#xS").value);
     if (!(q > 0)) return msg($("#xMsg"), "Enter how many pieces are defective.", false);
     if (!sup) return msg($("#xMsg"), sup === null ? "No weaver has that code." : "Enter the supplier or weaver.", false);
+    /* entries saved as plain "Other" before the typing box existed may stay that way */
+    const why = whyGet("#xW","#xWO") || (cur.reason==="Other" ? "Other" : ""); if (!why) { $("#xWO").focus(); return msg($("#xMsg"), "Type what the mistake is.", false); }
     /* fewer pieces than already settled: take the difference off the only outcome, if there is just one (not a seconds sale) */
     let parts = cur.parts||[];
     if (q < done) {
@@ -1849,7 +1861,7 @@ const openDefEdit = d => {
     const len = lenGet("xLen"), lenCh = len !== lenOf(cur);
     if (!mv && lenCh && partSum(cur,"seconds")) return msg($("#xMsg"), "Some pieces are already sold as seconds. Undo that first to change the length.", false);
     if (!mv && (lenCh || more > 0) && defQty(q, parts) > availOf(cur.itemId, len, cur.id)) return msg($("#xMsg"), "Only " + availOf(cur.itemId, len, cur.id) + " of " + len + " in stock for " + cur.item + ".", false);
-    const up = {len, dq: q, parts, qty: defQty(q, parts), reason: $("#xW").value, date: $("#xD").value, note: $("#xN").value.trim()};
+    const up = {len, dq: q, parts, qty: defQty(q, parts), reason: why, date: $("#xD").value, note: $("#xN").value.trim()};
     if (lenCh || norm(sup) !== norm(cur.supplier)) { const b = lastBuy(cur.itemId, sup, len); up.buyRate = b ? Number(b.rate||0) : Math.round(avgLen(cur.itemId, len)*100)/100; }
     if (sup !== cur.supplier) { up.supplier = sup; const l = lotRead($("#xS").value); if (wKey(sup)!==wKey(cur.supplier)) up.lot = l && l.date ? l.code : ""; }
     if (mv) Object.assign(up, mv.up);
