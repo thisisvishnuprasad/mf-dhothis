@@ -389,12 +389,12 @@ select[data-len]:disabled{opacity:1;color:var(--ink);-webkit-text-fill-color:var
 <h3 style="font-size:20px;margin-top:20px">Defective history</h3>
 <div style="margin-top:10px"><label for="dfShow">Show</label><select id="dfShow"><option value="">All defective entries</option><option value="wait">Still in shop</option></select></div>
 <ul class="list" id="dfList"></ul>
-<button type="button" class="ghost" id="dfAll" style="width:100%;margin-top:10px">Print DEFECTIVE labels for all pieces still in shop</button>
+<button type="button" class="ghost" id="dfAll" style="width:100%;margin-top:10px">Print DISCOUNT PIECE labels for all pieces still in shop</button>
 <div class="card" style="margin-top:12px"><h3 style="font-size:18px;margin-bottom:10px">Print defective list (A4)</h3><div class="grid">
 <div><label for="dpSup">Supplier or weaver</label><select id="dpSup"></select></div>
 <div><label for="dpWhat">Which pieces</label><select id="dpWhat"><option value="wait">Still in shop</option><option value="back">Returned to supplier</option></select></div>
 <div class="full"><button type="button" id="dpGo" style="width:100%">Print defective list (A4)</button></div></div><div id="dpMsg"></div></div>
-<p class="meta" style="margin-top:6px">DEFECTIVE label: stick it over the old QR label. Scanning it opens the seconds sale, not the normal sale screen. It uses the label size chosen in Stock.</p>
+<p class="meta" style="margin-top:6px">DISCOUNT PIECE label: stick it over the old QR label. Scanning it opens the seconds sale, not the normal sale screen. It uses the label size chosen in Stock.</p>
 <h3 style="font-size:20px;margin-top:20px">By supplier or weaver</h3>
 <div class="scroll"><table class="rt" id="dfSupT"></table></div>
 <h3 id="wvH" style="font-size:20px;margin-top:20px;scroll-margin-top:125px">Weaver codes</h3>
@@ -857,7 +857,7 @@ const drawDefLabel = (doc, d, word, q, x, y, w, h) => {
   const b = qy + size - 0.3, st = 2.9*k;
   small(String(d.reason||""), b - st*2); small("No. " + no(d.itemId) + "  " + lenOf(d).toUpperCase() + (d.lot || codeOf(d.supplier) ? "  " + (d.lot || codeOf(d.supplier)) : ""), b - st); small(String(d.date||"").split("-").reverse().join("-"), b);
 };
-/* list = [{d, n}], word = DEFECTIVE or SECONDS */
+/* list = [{d, n}], word = DISCOUNT PIECE (defective pieces) or SECONDS */
 const defLabelsPdf = async (list, word) => {
   const f = getFmt(), all = list.flatMap(({d, n}) => { const q = qrFor((word==="SECONDS" ? "sec-" : "def-") + d.id); return Array.from({length:n}, () => ({d, q})); });
   const doc = labelPages(all.length, f, (dc, i, x, y, w, h) => drawDefLabel(dc, all[i].d, word, all[i].q, x, y, w, h));
@@ -1721,8 +1721,8 @@ $("#dfForm").addEventListener("submit", async e => {
     ["#dfItem","#dfQty","#dfSup","#dfNote"].forEach(s => $(s).value = ""); lenFull("dfLen"); lenSet("dfLen", ""); delete $("#dfLen").dataset.typed; delete $("#dfSup").dataset.typed; $("#dfHint").textContent = ""; $("#dfSupHint").textContent = "";
     msg($("#dfMsg"), q + " × " + it.name + " " + len + " marked as defective and taken out of stock. " + (rec.parts.length ? "Returned to " + sup + "." : "Still in shop."), true);
     $("#dfAt").value = "shop"; if (rec.parts.length) { if (btn) btn.disabled = false; return; }
-    const pb = document.createElement("button"); pb.type = "button"; pb.style.cssText = "width:100%;margin-top:8px"; pb.textContent = "Print " + q + " DEFECTIVE label" + (q===1 ? "" : "s"); $("#dfMsg").append(pb);
-    pb.addEventListener("click", async () => { try { msg($("#dfMsg"), await defLabelsPdf([{d: rec, n: q}], "DEFECTIVE"), true); } catch(err) { msg($("#dfMsg"), "Couldn't save the labels: " + (err.message||err) + ".", false); } });
+    const pb = document.createElement("button"); pb.type = "button"; pb.style.cssText = "width:100%;margin-top:8px"; pb.textContent = "Print " + q + " DISCOUNT PIECE label" + (q===1 ? "" : "s"); $("#dfMsg").append(pb);
+    pb.addEventListener("click", async () => { try { msg($("#dfMsg"), await defLabelsPdf([{d: rec, n: q}], "DISCOUNT PIECE"), true); } catch(err) { msg($("#dfMsg"), "Couldn't save the labels: " + (err.message||err) + ".", false); } });
   } catch(err) { msg($("#dfMsg"), "Not saved. Check your connection and try again.", false); }
   if (btn) btn.disabled = false;
 });
@@ -1774,9 +1774,9 @@ $("#dfList").addEventListener("click", async e => {
 $("#dfAll").addEventListener("click", async () => {
   const list = defects.filter(d => defWait(d) > 0).sort((a,b)=>(b.ts||0)-(a.ts||0)).map(d => ({d, n: defWait(d)}));
   if (!list.length) return msg($("#dfMsg"), "No defective pieces are still in the shop.", false);
-  try { msg($("#dfMsg"), await defLabelsPdf(list, "DEFECTIVE"), true); } catch(err) { msg($("#dfMsg"), "Couldn't save the labels: " + (err.message||err) + ".", false); }
+  try { msg($("#dfMsg"), await defLabelsPdf(list, "DISCOUNT PIECE"), true); } catch(err) { msg($("#dfMsg"), "Couldn't save the labels: " + (err.message||err) + ".", false); }
 });
-/* a DEFECTIVE or SECONDS sticker was scanned */
+/* a DISCOUNT PIECE or SECONDS sticker was scanned */
 const openDefect = (id, sec) => {
   show("defect"); const d = defects.find(x => x.id===id);
   if (!d) { renderDefects(true); msg($("#dfMsg"), "This defective entry was deleted. Check the piece before selling it.", false); $("#dfMsg").scrollIntoView({block:"center"}); return; }
@@ -1784,18 +1784,18 @@ const openDefect = (id, sec) => {
   if (wt) {
     /* a scan goes straight to the seconds sale; the count is left empty so all waiting pieces aren't sold by mistake */
     openSettle(d, "seconds"); $("#dfMsg").innerHTML = ""; $("#oQ").value = "";
-    msg($("#oMsg"), (sec ? "SECONDS" : "DEFECTIVE") + " piece (" + d.reason + "). Selling as seconds: enter the pieces, seconds rate and customer. If it's not a sale, change \u201cWhat happened?\u201d.", "info");
+    msg($("#oMsg"), (sec ? "SECONDS" : "DISCOUNT") + " piece (" + d.reason + "). Selling as seconds: enter the pieces, seconds rate and customer. If it's not a sale, change \u201cWhat happened?\u201d.", "info");
     $('#dfList [data-df="'+d.id+'"]').scrollIntoView({block:"start"}); setTimeout(() => { const q = $("#oQ"); if (q) q.focus({preventScroll:true}); }, 300); return;
   }
   renderDefects(true);
   const done = [...new Set((d.parts||[]).map(p => OUT[p.t].toLowerCase()))].join("; ");
-  msg($("#dfMsg"), (sec ? "SECONDS" : "DEFECTIVE") + " piece: " + d.item + " (" + d.reason + "). " + "All settled: " + done + ".", false);
+  msg($("#dfMsg"), (sec ? "SECONDS" : "DISCOUNT") + " piece: " + d.item + " (" + d.reason + "). " + "All settled: " + done + ".", false);
   $("#dfMsg").scrollIntoView({block:"start", behavior:"smooth"});
 };
 const openDefLabel = d => {
   renderDefects(true); const box = $('#dfList [data-df="'+d.id+'"]');
   box.innerHTML = '<form class="grid" style="grid-column:1/-1;width:100%" data-outform><div class="full"><b>'+esc(d.item)+'</b> <span class="meta">'+esc(d.reason)+'</span></div>'
-    + '<div><label for="lT">Label</label><select id="lT"><option>DEFECTIVE</option><option>SECONDS</option></select></div><div><label for="lQ">How many</label><input id="lQ" type="number" min="1" max="500" step="1" inputmode="numeric" required value="'+(defWait(d)||Number(d.dq)||1)+'"></div>'
+    + '<div><label for="lT">Label</label><select id="lT"><option>DISCOUNT PIECE</option><option>SECONDS</option></select></div><div><label for="lQ">How many</label><input id="lQ" type="number" min="1" max="500" step="1" inputmode="numeric" required value="'+(defWait(d)||Number(d.dq)||1)+'"></div>'
     + '<div class="full row"><button type="submit">Download label (PDF)</button><button type="button" class="ghost" id="lX">Cancel</button></div></form>';
   $("#lX").addEventListener("click", () => renderDefects(true));
   box.querySelector("form").addEventListener("submit", async ev => {
@@ -1856,7 +1856,7 @@ const openDefEdit = d => {
     ev.submitter && (ev.submitter.disabled = true);
     try {
       const x = db.batch(); x.update(db.doc("sales/"+cur.id), up); if (mv) mv.linked.forEach(s => x.update(db.doc("sales/"+s.id), {...mv.up, soldAs:""})); await x.commit(); logEdit("sales", cur, mv ? {...up, item: to.name} : up); renderDefects(true);
-      if (mv) msg($("#dfMsg"), "Item changed from " + cur.item + " to " + to.name + ". Stock of both is corrected." + (defWait(up) > 0 ? " Print a new DEFECTIVE label for " + defWait(up) + (defWait(up)===1 ? " piece." : " pieces.") : ""), true);
+      if (mv) msg($("#dfMsg"), "Item changed from " + cur.item + " to " + to.name + ". Stock of both is corrected." + (defWait(up) > 0 ? " Print a new DISCOUNT PIECE label for " + defWait(up) + (defWait(up)===1 ? " piece." : " pieces.") : ""), true);
       else msg($("#dfMsg"), "Changed: " + q + " × " + cur.item + ". Stock is corrected." + (more > 0 ? " Print " + more + " more label" + (more===1?"":"s") + "." : up.reason !== cur.reason || up.date !== cur.date ? " The old sticker still scans, but shows the old reason or date." : ""), true); $("#dfMsg").scrollIntoView({block:"start"});
     } catch(err) { ev.submitter && (ev.submitter.disabled = false); msg($("#xMsg"), "Not saved. Check your connection and try again.", false); }
   });
@@ -1956,7 +1956,7 @@ const openSettle = (d, preset) => {
     if (t==="seconds") b.set(db.doc("sales/"+id), {id, kind:"sale", seconds:true, defId: cur.id, itemId: cur.itemId, item: cur.item, len: lenOf(cur), soldAs:"", buyRate: Number(cur.buyRate||0), qty: q, rate, ret:false, customer: who, date, bill: note, firm: $("#oF").value, ts});
     ev.submitter && (ev.submitter.disabled = true);
     try { await b.commit(); renderDefects(true);
-      msg($("#dfMsg"), {supplier: q + (q===1 ? " piece " : " pieces ") + "returned to " + cur.supplier + ". " + money(q*Number(cur.buyRate||0)) + " taken off the purchase amount.", repaired: q + (q===1 ? " piece " : " pieces ") + "repaired and back in stock. Take off the DEFECTIVE label and put a normal QR label.", seconds: q + (q===1 ? " piece " : " pieces ") + "sold as seconds to " + who + " (" + money(q*rate) + ").", thrown: q + (q===1 ? " piece " : " pieces ") + "thrown away. Loss " + money(q*Number(cur.buyRate||0)) + "."}[t], true);
+      msg($("#dfMsg"), {supplier: q + (q===1 ? " piece " : " pieces ") + "returned to " + cur.supplier + ". " + money(q*Number(cur.buyRate||0)) + " taken off the purchase amount.", repaired: q + (q===1 ? " piece " : " pieces ") + "repaired and back in stock. Take off the DISCOUNT PIECE label and put a normal QR label.", seconds: q + (q===1 ? " piece " : " pieces ") + "sold as seconds to " + who + " (" + money(q*rate) + ").", thrown: q + (q===1 ? " piece " : " pieces ") + "thrown away. Loss " + money(q*Number(cur.buyRate||0)) + "."}[t], true);
     } catch(err) { ev.submitter && (ev.submitter.disabled = false); msg($("#oMsg"), "Not saved. Check your connection and try again.", false); }
   });
 };
@@ -2222,7 +2222,7 @@ const bkCode = text => {
   const t = String(text).trim(), dm = t.match(DEF_CODE), m = t.match(/item-(\d+)/i) || t.match(/^(\d+)$/);
   if (!bk || !bk.cust) { bkShow(true, 1); return msg($("#bkMsg"), "Enter who it is sold to first.", false); }
   if (bk.step !== 2) bkShow(true, 2);
-  if (dm) { bkBeep(false); bkNote((dm[1].toLowerCase()==="sec" ? "SECONDS" : "DEFECTIVE") + " piece. Not added. Sell it from the Defective tab.", false); return; }
+  if (dm) { bkBeep(false); bkNote((dm[1].toLowerCase()==="sec" ? "SECONDS" : "DISCOUNT") + " piece. Not added. Sell it from the Defective tab.", false); return; }
   if (m) return bkAdd("item-" + String(parseInt(m[1],10)).padStart(4,"0"));
   const it = itemByName(t) || itemByName(fixName(t)) || itemByAlias(t), sq = squash(t), hits = it ? [it] : sq ? items.filter(i => squash(i.name).includes(sq)) : [];
   if (hits.length === 1) return bkAdd(hits[0].id);
